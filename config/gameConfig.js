@@ -44,7 +44,7 @@ const gameConfig = {
     auctionLengthSeconds: 3 * 60,
   },
 
-  maxTeams: 12,
+  maxTeams: 16, // v3.12: hævet fra 12 — store arrangementer (fx 14 hold)
 
   // ---- Race ----
   raceTrackLength: 25,          // matcher den fysiske bane (25 felter)
