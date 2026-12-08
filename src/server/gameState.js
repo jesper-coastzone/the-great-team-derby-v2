@@ -15,7 +15,7 @@ const { uid, gameCode, now } = require('./util');
 
 const DATA_DIR = path.join(__dirname, '..', '..', 'data');
 
-// Staldfarver (silks) — premium, dæmpede toner i Katjas ånd. Op til 12 hold.
+// Staldfarver (silks) — premium, dæmpede toner i Katjas ånd. Op til 16 hold (v3.12).
 const STABLE_COLORS = [
   { name: 'Burgundy', hex: '#6E1F2E' },
   { name: 'Navy', hex: '#1F3E63' },
@@ -29,6 +29,11 @@ const STABLE_COLORS = [
   { name: 'Skifer', hex: '#3B4A63' },
   { name: 'Okker', hex: '#7A5A1E' },
   { name: 'Rosa', hex: '#9C4A5A' },
+  // v3.12: fire ekstra silkefarver, så op til 16 stalde har hver sin farve
+  { name: 'Stål', hex: '#5E7E9E' },
+  { name: 'Oliven', hex: '#6B7F3A' },
+  { name: 'Lavendel', hex: '#6E6A9E' },
+  { name: 'Grafit', hex: '#4A4A4A' },
 ];
 
 const store = new Map(); // code -> game
