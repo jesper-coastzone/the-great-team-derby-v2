@@ -778,7 +778,7 @@
         }
         if (race.cashBonus && race.cashBonus.length) {
           const cr = el('div.row', { style: 'gap:.9vw;margin-top:.8vh;justify-content:center;flex-wrap:wrap' });
-          cr.appendChild(el('span', { style: 'font-size:1.2vw;font-weight:800', text: S.theme === 'jul' ? TX('💰 Den Gyldne Julekasse — Staldkasserne giver løbspoint:', '💰 The Golden Christmas Fund — the Stable Funds earn Race Points:') : TX('💰 Den Gyldne Staldkasse — Staldkasserne giver løbspoint:', '💰 The Golden Stable Fund — the Stable Funds earn Race Points:') }));
+          cr.appendChild(el('span', { style: 'font-size:1.2vw;font-weight:800', text: S.theme === 'jul' ? TX('💰 Den Gyldne Julekasse — Staldkasserne giver løbspoint:', '💰 The Golden Christmas Chest — the Stable Funds earn Race Points:') : TX('💰 Den Gyldne Staldkasse — Staldkasserne giver løbspoint:', '💰 The Golden Stable Fund — the Stable Funds earn Race Points:') }));
           race.cashBonus.forEach((cb) => cr.appendChild(el('span.chip', { style: 'font-size:1.1vw;padding:.4vw .9vw', text: `${cb.place}. ${cb.stableName} (${money(cb.cash)}) → +${cb.points} p` })));
           podium.appendChild(cr);
         }
