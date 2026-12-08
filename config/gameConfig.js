@@ -102,14 +102,14 @@ const gameConfig = {
   themes: {
     jul: {
       boosts: {
-        'boost-carrots': { emoji: '🥮', label: 'Friske æbleskiver', labelEn: 'Fresh æbleskiver', desc: 'Hesten løber hurtigere på æbleskiver: +1 på terningens TOP — kun i næste løb.', descEn: 'The horse runs faster on æbleskiver: +1 on the TOP of the dice — next race only.' },
-        'boost-peptalk': { emoji: '☕', label: 'Gløgg & pep-talk', labelEn: 'Mulled wine & pep talk', desc: 'Jockeyen rider lunt og sikkert: +1 på terningens BUND — kun i næste løb.', descEn: 'The jockey rides warm and safe: +1 on the BOTTOM of the dice — next race only.' },
-        'boost-superfeed': { emoji: '🌟', label: 'Julestjernefoder', labelEn: 'Christmas star feed', desc: 'Juleformen i top: +1 på BÅDE top og bund — kun i næste løb.', descEn: 'Christmas form at its peak: +1 on BOTH top and bottom — next race only.' },
+        'boost-carrots': { emoji: '🥮', label: 'Friske æbleskiver', labelEn: 'Fresh æbleskiver', desc: 'Hesten løber hurtigere på æbleskiver: +1 på terningens TOP — kun i næste løb.', descEn: 'The horse runs faster on æbleskiver — round Danish Christmas pancake balls: +1 on the TOP of the dice — next race only.' },
+        'boost-peptalk': { emoji: '☕', label: 'Gløgg & pep-talk', labelEn: 'Gløgg & pep talk', desc: 'Jockeyen rider lunt og sikkert: +1 på terningens BUND — kun i næste løb.', descEn: 'Warm Danish mulled wine and kind words keep the jockey calm and cosy: +1 on the BOTTOM of the dice — next race only.' },
+        'boost-superfeed': { emoji: '🌟', label: 'Julestjernefoder', labelEn: 'Christmas star feed', desc: 'Juleformen i top: +1 på BÅDE top og bund — kun i næste løb.', descEn: 'Peak Christmas condition: +1 on BOTH top and bottom — next race only.' },
       },
       raceEvents: {
         vet: { label: 'Nissedrilleri', labelEn: 'Elf mischief', emoji: '🧝' },
         headwind: { label: 'Snestorm', labelEn: 'Snowstorm', emoji: '🌨️' },
-        tailwind: { label: 'Perfekt kaneføre', labelEn: 'Perfect sleigh tracks', emoji: '🛷' },
+        tailwind: { label: 'Perfekt kaneføre', labelEn: 'Perfect sleigh conditions', emoji: '🛷' },
         crowd: { label: 'Julestemning på tribunen', labelEn: 'Christmas spirit in the stands', emoji: '🔔' },
       },
     },
