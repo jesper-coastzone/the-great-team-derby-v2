@@ -170,7 +170,11 @@
     const b = el('div.hostbar');
     b.appendChild(el('div', { style: 'width:34px;height:34px', html: TG.motif.compass('#B8A993') }));
     b.appendChild(el('div', {}, [el('div', { style: 'font-size:11px;letter-spacing:2px;opacity:.7', text: 'SPILKODE' }), el('div.code', { text: S.code })]));
-    const urls = el('div.urls', { html: `Skærm: ${ORIGIN}/screen?code=${S.code}<br>Tablet: ${ORIGIN}/team` });
+    // v3.14: skærm-linket er en knap, der åbner storskærmen i et nyt vindue (Betina 9/12)
+    const urls = el('div.urls', {}, [
+      el('a', { href: `${ORIGIN}/screen?code=${S.code}`, target: '_blank', rel: 'noopener', text: `🖥 Åbn storskærmen (${S.code})`, style: 'display:inline-block;background:var(--navy);color:#fff;padding:6px 12px;border-radius:8px;text-decoration:none;font-weight:700;margin-right:10px' }),
+      el('span', { text: `Tablet: ${ORIGIN}/team` }),
+    ]);
     b.appendChild(urls);
     return b;
   }
@@ -191,6 +195,8 @@
     const deck = el('div.deck-list', { style: 'margin-top:10px' });
     (S.deck || []).forEach((d) => { const item = el('div.d' + (d.index === S.slide.index ? '.active' : ''), {}, [el('span.mini', { text: (d.index + 1) + '.' }), el('span', { text: d.title })]); item.addEventListener('click', () => TG.emit('host:goto', { index: d.index })); deck.appendChild(item); });
     pres.appendChild(deck);
+    // v3.14: listen følger med — den aktive slide holdes synlig uden at scrolle selv
+    setTimeout(() => { const a = deck.querySelector('.d.active'); if (a) a.scrollIntoView({ block: 'nearest' }); }, 0);
     col.appendChild(pres);
 
     // Fase-specifikke handlinger
@@ -417,10 +423,35 @@
     return c;
   }
 
+  // v3.14: stillingen backend — så hosten kan se den samlede score før kåring/vindercirkel
+  // uden at røbe noget på storskærmen (Betina 9/12, pkt. 8).
+  function rankingPanel() {
+    const c = el('div.card.sec');
+    const open = !!window.__rankOpen;
+    const head = el('div.row.between', { style: 'cursor:pointer' }, [
+      el('h3', { text: '🏆 Stillingen (kun på din skærm)' }),
+      el('span.mini', { text: open ? 'Skjul ▲' : 'Vis ▼' }),
+    ]);
+    head.addEventListener('click', () => { window.__rankOpen = !open; render(); });
+    c.appendChild(head);
+    if (open) {
+      (S.ranking || []).forEach((r) => {
+        const line = el('div.teamline');
+        line.appendChild(el('b', { text: r.place + '.', style: 'width:22px;flex:none' }));
+        line.appendChild(el('span', { style: `width:12px;height:12px;border-radius:50%;flex:none;background:${(r.color && r.color.hex) || '#999'}` }));
+        line.appendChild(el('div', { style: 'flex:1' }, [el('b', { text: r.stableName })]));
+        line.appendChild(el('span.mini', { text: `${r.racePoints} point · ${money(r.cash)}` }));
+        c.appendChild(line);
+      });
+    }
+    return c;
+  }
+
   // ---------- RIGHT ----------
   function rightCol() {
     const col = el('div.col');
     col.appendChild(approvalsPanel());
+    col.appendChild(rankingPanel());
     col.appendChild(teamsPanel());
     col.appendChild(tradesPanel());
     col.appendChild(changeCardsPanel());
