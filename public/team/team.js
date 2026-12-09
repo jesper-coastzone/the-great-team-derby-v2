@@ -288,7 +288,9 @@
     const save = el('button.btn.block', { text: TX('Gem', 'Save') });
     save.addEventListener('click', () => TG.emit('team:setStable', { stableName: f.stableName.value, horseName: f.horseName.value, managerName: f.managerName.value }).then((r) => { if (r.ok) { ui.setupDraft = {}; toast(TX('Gemt', 'Saved'), 'ok'); } }));
     const ready = el('button.btn.gold.block', { text: me.ready ? TX('✓ Vi er klar (tryk for at fortryde)', '✓ We are ready (tap to undo)') : TX('Vi er klar!', 'We are ready!') , style: 'margin-top:10px' });
-    ready.addEventListener('click', () => TG.emit('team:setStable', { stableName: f.stableName.value, horseName: f.horseName.value, managerName: f.managerName.value, ready: !me.ready }).then((r) => { if (r.ok) ui.setupDraft = {}; }));
+    // v3.14: fortryd/klar så "død" ud — et inputfelt med fokus blokerede re-render
+    // (Betinas video 9/12). Vi tvinger en fuld gentegning, når serveren har svaret.
+    ready.addEventListener('click', () => TG.emit('team:setStable', { stableName: f.stableName.value, horseName: f.horseName.value, managerName: f.managerName.value, ready: !me.ready }).then((r) => { if (r.ok) { ui.setupDraft = {}; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); ui.renderedMode = null; render(); } }));
     c.appendChild(save); c.appendChild(ready);
     return c;
   }
@@ -302,7 +304,7 @@
       c.appendChild(el('h1', { html: TX('I er klar! ✓', 'You are ready! ✓') }));
       c.appendChild(el('p.muted', { style: 'margin-top:12px;font-size:18px', text: TX('Vent på de andre stalde…', 'Waiting for the other stables…') }));
       const un = el('button.btn.sm.ghost', { text: TX('Fortryd klar', 'Undo ready'), style: 'margin-top:18px' });
-      un.addEventListener('click', () => TG.emit('team:ready', { ready: false }));
+      un.addEventListener('click', () => TG.emit('team:ready', { ready: false }).then(() => { ui.renderedMode = null; render(); })); // v3.14: gentegn med det samme
       c.appendChild(un);
       w.appendChild(c);
       return w;
