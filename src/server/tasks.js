@@ -149,7 +149,14 @@ function respondDuel(game, team, duelId, accept) {
   if (duel.status !== 'pending') return { ok: false, error: L(game, 'Dysten er ikke længere aktiv.', 'The duel is no longer active.') };
   if (!accept) { duel.status = 'declined'; return { ok: true, duel }; }
   const n = cfg.moneyTasks.dyst.questionsPerDuel;
-  duel.questions = shuffle(dystQuestions).slice(0, n).map((q) => ({ q: isEn(game) && q.qEn ? q.qEn : q.q, unit: (isEn(game) && q.unitEn) || q.unit, answer: q.answer }));
+  // v3.18: friske spørgsmål pr. spil — allerede brugte spørgsmål gentages først,
+  // når hele puljen har været i spil (Betina 9/12: duel nr. 2 gentog duel nr. 1's)
+  game.usedDystQ = game.usedDystQ || [];
+  let freshIdx = dystQuestions.map((q, i) => i).filter((i) => !game.usedDystQ.includes(i));
+  if (freshIdx.length < n) { game.usedDystQ = []; freshIdx = dystQuestions.map((q, i) => i); }
+  const picked = shuffle(freshIdx).slice(0, n);
+  picked.forEach((i) => game.usedDystQ.push(i));
+  duel.questions = picked.map((i) => dystQuestions[i]).map((q) => ({ q: isEn(game) && q.qEn ? q.qEn : q.q, unit: (isEn(game) && q.unitEn) || q.unit, answer: q.answer }));
   duel.status = 'active';
   duel.answers = {};
   gs.logEvent(game, `Dyst mellem ${duel.fromStable} og ${duel.toStable} er i gang.`);
