@@ -41,11 +41,12 @@ const store = new Map(); // code -> game
 // ---------------- Fabrikker ----------------
 function makeTeam(game, number) {
   const color = STABLE_COLORS[(number - 1) % STABLE_COLORS.length];
+  const en = ((game.settings && game.settings.lang) || 'da') === 'en'; // v3.14: EN-spil hed "Stald 1, 2, 3" (Nannas evaluering)
   return {
     id: uid('team'),
     teamNumber: number,
     color,
-    stableName: `Stald ${number}`,
+    stableName: en ? `Stable ${number}` : `Stald ${number}`,
     horseName: '',
     jockeyName: '',
     managerName: '',            // staldansvarlig (v2.17)
