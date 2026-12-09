@@ -12,6 +12,10 @@ const L = (game, da, en) => ((game.settings && game.settings.lang) === 'en' ? en
 const econ = require('./economy');
 
 function allowedRollsFor(game, team, type) {
+  // v3.17: "FØRST I MÅL" — løb har ikke længere et fast antal slag: slag-runderne
+  // fortsætter, til mindst én stald er FORBI felt 25 (Jesper 9/12). Licens-straffen
+  // (-1 slag i finalen) udgik samtidig. Kun warm-up kører stadig med fast antal.
+  if (type !== 'warmup') return 999;
   let rolls = type === 'final' ? cfg.finalRaceRolls : cfg.normalRaceRolls;
   if (type === 'final' && !team.derbyLicense) rolls -= cfg.puzzle.noLicenseFinalRollPenalty || 0;
   return Math.max(1, rolls);
@@ -22,6 +26,7 @@ function startRace(game, type, round) {
     id: uid('race'), type, round: round || game.currentRound,
     status: 'ready', rollingOpen: false,
     rollsPerTeam: type === 'final' ? cfg.finalRaceRolls : cfg.normalRaceRolls,
+    finishMode: type !== 'warmup', finishedRound: null, // v3.17: "først i mål" — runder til nogen er forbi felt 25
     positions: {}, rolls: {}, allowed: {}, results: null, prizesApplied: false,
     rollRound: 0, rollRoundEndsAt: null, // v3.10: interval-rul
     feed: [],                 // kronologisk hændelsesfeed (nyeste sidst)
@@ -61,7 +66,7 @@ function startRace(game, type, round) {
       gs.logEvent(game, `${best.stableName} er publikumsfavorit (bedste hest).`);
     }
   }
-  gs.logEvent(game, `${type === 'final' ? 'Finaleløb' : 'Løb'} startet (${race.rollsPerTeam} slag).`);
+  gs.logEvent(game, `${type === 'final' ? 'Finaleløb' : 'Løb'} startet${race.finishMode ? ' — først forbi felt ' + cfg.raceTrackLength + ' vinder' : ` (${race.rollsPerTeam} slag)`}.`);
   return { ok: true, race };
 }
 
@@ -95,6 +100,22 @@ function advanceRollRound(game, opts) {
       if (!r || !r.ok) break;
     }
   });
+  // v3.17: "først i mål" — efter hver KOMPLET runde: er mindst én stald forbi felt 25,
+  // spilles der ikke flere runder (målrunden er netop færdig — alle fik lige mange slag,
+  // og den stald, der kom længst, vinder). Ellers åbner næste slag-runde. Safety-cap 40.
+  if (race.finishMode) {
+    const anyHome = game.teams.some((t) => (race.positions[t.id] || 0) > cfg.raceTrackLength);
+    if (anyHome || rr >= 40) {
+      race.finishedRound = rr;
+      race.rollRoundEndsAt = null; // målrunden er spillet — host afslutter løbet
+      gs.logEvent(game, `Slag-runde ${rr} var målrunden — løbet kan afsluttes.`);
+    } else {
+      race.rollRound = rr + 1;
+      const iv = (game.settings.rollIntervalSeconds || cfg.rollIntervalSeconds || 20) * 1000;
+      race.rollRoundEndsAt = Date.now() + iv;
+    }
+    return { ok: true, rollRound: race.rollRound };
+  }
   const maxAllowed = Math.max(...game.teams.map((t) => race.allowed[t.id] || race.rollsPerTeam));
   if (rr < maxAllowed) {
     race.rollRound = rr + 1;
@@ -224,6 +245,8 @@ function rollForTeam(game, team, opts) {
   const race = gs.currentRace(game);
   if (!race) return { ok: false, error: L(game, 'Intet aktivt løb.', 'No active race.') };
   if (!race.rollingOpen) return { ok: false, error: L(game, 'Der er ikke åbnet for terningerne endnu.', 'Rolling is not open yet.') };
+  // v3.17: målrunden er spillet færdig — løbet er afgjort, ingen flere slag
+  if (race.finishMode && race.finishedRound != null) return { ok: false, error: L(game, 'Løbet er afgjort — målrunden er spillet færdig.', 'The race is decided — the final round is complete.') };
   const used = race.rolls[team.id].length;
   if (used >= race.allowed[team.id]) return { ok: false, error: L(game, 'I har brugt alle jeres slag.', 'You have used all your rolls.') };
   // v3.10: INTERVAL-RUL — man må slå sit N'te slag i slag-runde N (tur + pause udgik)
@@ -302,6 +325,8 @@ function rollForTeam(game, team, opts) {
 function allRolled(game) {
   const race = gs.currentRace(game);
   if (!race) return false;
+  // v3.17: i "først i mål"-løb er alle slag slået, når målrunden er spillet færdig
+  if (race.finishMode) return race.finishedRound != null && game.teams.every((t) => (race.rolls[t.id] || []).length >= race.finishedRound);
   return game.teams.every((t) => race.rolls[t.id].length >= race.allowed[t.id]);
 }
 
