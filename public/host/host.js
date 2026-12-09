@@ -504,9 +504,9 @@
     if (race) {
       // v3.10: interval-rul — slag-runde-status + spring frem
       const rrRow = el('div.row.wrap', { style: 'align-items:center;gap:8px' });
-      rrRow.appendChild(el('div.mini', { text: `Status: ${race.status} · rolling ${race.rollingOpen ? 'ÅBEN' : 'lukket'} · ${race.rollsPerTeam} slag i fælles slag-runder` }));
+      rrRow.appendChild(el('div.mini', { text: `Status: ${race.status} · rolling ${race.rollingOpen ? 'ÅBEN' : 'lukket'} · ${race.finishMode ? 'først forbi felt ' + (race.trackGoal || 25) + ' vinder (runder til nogen er i mål)' : race.rollsPerTeam + ' slag i fælles slag-runder'}` }));
       if (race.rollingOpen && race.rollRound) {
-        rrRow.appendChild(el('span.chip.gold', { text: `Slag-runde ${race.rollRound}/${race.rollsPerTeam}` }));
+        rrRow.appendChild(el('span.chip.gold', { text: race.finishMode ? (race.finishedRound != null ? '🏁 Målrunden er spillet — afslut løbet' : `Slag-runde ${race.rollRound}`) : `Slag-runde ${race.rollRound}/${race.rollsPerTeam}` }));
         if (race.rollRoundEndsAt) rrRow.appendChild(el('span.chip', {}, [el('span', { text: 'lukker om ' }), el('span', { 'data-endsat': String(race.rollRoundEndsAt), text: TG.countdown(race.rollRoundEndsAt) })]));
         const skip = el('button.btn.sm.gold', { text: '⏭ Næste slag-runde nu' });
         skip.addEventListener('click', () => TG.emit('host:nextRollRound', {}).then(check));
