@@ -368,7 +368,7 @@ function register(io) {
 
     // ---------- TEAM: setup ----------
     socket.on('team:setStable', (p, cb) => mut((g) => { const t = teamOf(); return t ? gm.setStableInfo(g, t, p) : { ok: false }; }, cb));
-    socket.on('team:ready', (p, cb) => mut((g) => { const t = teamOf(); if (t) t.ready = !!p.ready; return { ok: true }; }, cb));
+    socket.on('team:ready', (p, cb) => mut((g) => { const t = teamOf(); if (t) t.ready = t.ready || !!p.ready; return { ok: true }; }, cb)); // v3.16: klar er endelig — teams kan ikke fortryde
 
     // ---------- TEAM: auktion ----------
     socket.on('team:jockeyBid', (p, cb) => mut((g) => { const t = teamOf(); return t ? jockeyAuction.placeBid(g, t, p.jockeyId, p.amount) : { ok: false }; }, cb));
