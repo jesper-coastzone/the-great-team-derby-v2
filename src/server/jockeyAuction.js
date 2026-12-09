@@ -12,8 +12,17 @@ const gs = () => require('./gameState'); // undgå cirkulær require
 
 function T(game, da, en) { return (game.settings && game.settings.lang) === 'en' ? en : da; }
 
+// v3.14: dubletter får RIGTIGE navne i stedet for "Turbo-Thea II/III" (Betina 9/12).
+// Samme terning/mindstepris/emoji som basisprofilen — kun navnet er nyt.
+const EXTRA_JOCKEY_NAMES = [
+  ['Raket-Rasmus', 'Rocket Riley'], ['Fart-Frida', 'Flash Fiona'], ['Galop-Gitte', 'Gallop Grace'],
+  ['Spurt-Søren', 'Sprint Spencer'], ['Manke-Mette', 'Mane Mia'], ['Trav-Thorbjørn', 'Trot Tommy'],
+  ['Hov-Hanne', 'Hoof Harper'], ['Sadel-Sigurd', 'Saddle Sidney'], ['Derby-Dorte', 'Derby Daisy'],
+  ['Kep-Karla', 'Cap Casey'],
+];
+
 function pool(game) {
-  // Ved >6 stalde dubleres profiler med varianter (II, III …)
+  // Ved >6 stalde dubleres profiler — med egne navne fra EXTRA_JOCKEY_NAMES.
   // Navnet lokaliseres her, så alt nedstrøms (bud, tildeling, feed) følger spillets sprog.
   const en = (game.settings && game.settings.lang) === 'en';
   const base = (cfg.jockeys || []).map((j) => ({ ...j, name: (en && j.nameEn) || j.name }));
@@ -22,7 +31,9 @@ function pool(game) {
   let v = 2;
   while (out.length < teams) {
     const src = base[(out.length - base.length) % base.length];
-    out.push({ ...src, id: src.id + '-' + v, name: src.name + ' ' + 'I'.repeat(v) });
+    const extra = EXTRA_JOCKEY_NAMES[out.length - base.length];
+    const name = extra ? (en ? extra[1] : extra[0]) : src.name + ' ' + 'I'.repeat(v);
+    out.push({ ...src, id: src.id + '-' + v, name });
     if ((out.length - base.length) % base.length === base.length - 1) v += 1;
   }
   return out;
