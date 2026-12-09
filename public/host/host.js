@@ -355,6 +355,26 @@
 
     // Fase-specifikke handlinger
     col.appendChild(phaseActions());
+    // v3.18: Vindercirklens klik-kåring — afslør 3., 2. og 1. pladsen ét klik ad gangen
+    if (S.slide && S.slide.kind === 'winners-circle') {
+      const pc = el('div.card.sec');
+      pc.appendChild(el('h3', { text: '🏆 Podie-kåring' }));
+      pc.appendChild(el('p.mini', { text: 'Afslør placeringerne på storskærmen én ad gangen — byg spændingen op.' }));
+      const pr = S.podiumReveal || 0;
+      const row = el('div.row.wrap', { style: 'gap:8px' });
+      [[1, '🥉 Afslør 3. pladsen'], [2, '🥈 Afslør 2. pladsen'], [3, '🥇 Afslør VINDEREN']].forEach(([step, label]) => {
+        const done = pr >= step;
+        const b = el('button.btn.sm' + (done ? '.ghost' : '.gold'), { text: done ? label.replace('Afslør', '✓') : label });
+        if (!done && pr === step - 1) b.addEventListener('click', () => TG.emit('host:podiumReveal', { step }).then(check));
+        else b.disabled = true;
+        row.appendChild(b);
+      });
+      const rst = el('button.btn.sm.ghost', { text: '↺ Nulstil' });
+      rst.addEventListener('click', () => TG.emit('host:podiumReveal', { step: 0 }).then(check));
+      row.appendChild(rst);
+      pc.appendChild(row);
+      col.appendChild(pc);
+    }
     return col;
   }
 
