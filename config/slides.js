@@ -94,12 +94,11 @@ function buildDeck(settings) {
     hostHint: `Forklar sæson-loopet: Træning → Investering (Paddocken) → Løb. ${seasons} sæsoner i dag — sidste løb ER The Great Team Derby.` });
 
   // ---- Setup ----
+  // v3.16: setup og klar-tjek er ÉN slide (Betina 9/12: fjollet med to) — skærmen
+  // viser klar-tælleren, og en klar-melding er endelig (kun KL kan fortryde via staldkortet).
   push({ kind: 'stable-setup', phase: PHASES.SETUP, title: T.setup,
     screenTitle: T.setup, tabletMode: 'stable-setup',
-    hostHint: 'Tablets åbner setup-formularen. Hold dukker op på skærmen.' });
-  push({ kind: 'ready-check', phase: PHASES.SETUP, title: T.readyCheck,
-    screenTitle: T.screenReady, tabletMode: 'ready-wait',
-    hostHint: 'Se alle hold. Ret navne hvis nødvendigt. Vent til alle er klar.' });
+    hostHint: 'Tablets åbner setup-formularen. Hold dukker op på skærmen — vent til klar-tælleren siger alle. Ret navne via staldkortet.' });
 
   // ---- Planlægning (m. host-styret fremhævning; ingen prøverunde) ----
   push({ kind: 'preseason-tasks', phase: PHASES.PRESEASON, title: T.planning,
