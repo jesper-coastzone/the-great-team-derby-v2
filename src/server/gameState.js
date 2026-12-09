@@ -480,6 +480,15 @@ function buildStateFor(game, role, teamId) {
     state.settings = game.settings;
     state.botFactor = game.botFactor != null ? game.botFactor : 1;
     state.pendingApprovals = collectPendingApprovals(game);
+    // v3.15: data til KL-staldkortet — cooldowns, opgavestatus og seneste resultat pr. stald
+    state.hostTeams = game.teams.map((t) => ({
+      id: t.id,
+      cooldowns: t.cooldowns || {},
+      taskStatus: Object.fromEntries(Object.entries(t.taskStatus || {}).map(([k, s]) => [k, { pending: !!s.pending, completed: !!s.completed, count: s.count || 0, lastResult: s.lastResult || null }])),
+      lastTxAt: (((t.recentTransactions || [])[0]) || {}).timestamp || 0,
+    }));
+    state.hostDuels = (game.duels || []).filter((d) => ['pending', 'active'].includes(d.status))
+      .map((d) => ({ id: d.id, status: d.status, fromTeamId: d.fromTeamId, toTeamId: d.toTeamId, fromStable: d.fromStable, toStable: d.toStable }));
     state.trades = game.trades;
     state.deck = game.deck.map((s) => ({ index: s.index, title: s.title, phase: s.phase }));
     // Kort-katalog til Forandringskort-panelet
