@@ -430,6 +430,8 @@ function buildStateFor(game, role, teamId) {
       nextRollAt: 0,
       rollRound: race.rollRound || 0,
       rollRoundEndsAt: race.rollRoundEndsAt || null,
+      finishMode: !!race.finishMode, finishedRound: race.finishedRound || null, // v3.17: "først i mål"
+      trackGoal: cfg.raceTrackLength,
       rollIntervalSeconds: game.settings.rollIntervalSeconds || cfg.rollIntervalSeconds || 20,
       settledBets: race.settledBets || [],
       cashBonus: race.cashBonus || null,
