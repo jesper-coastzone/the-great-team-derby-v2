@@ -19,6 +19,8 @@ function setCooldown(team, key, seconds) { team.cooldowns[key] = now() + seconds
 function onCooldown(team, key) { return (team.cooldowns[key] || 0) > now(); }
 function ensureStatus(team, id) { if (!team.taskStatus[id]) team.taskStatus[id] = { completed: false, count: 0 }; return team.taskStatus[id]; }
 function ensureDuels(game) { if (!game.duels) game.duels = []; return game.duels; }
+// v3.15: seneste resultat pr. opgave — vises på KL'ens staldkort i host-konsollen
+function noteResult(team, taskId, text) { const st = ensureStatus(team, taskId); st.lastResult = { at: now(), text }; }
 
 // =========================================================
 //  TIP EN 13'ER  (auto-rettet, roterende sæt)
@@ -54,6 +56,7 @@ function submitTip13(game, team, answers) {
   if (reward > 0) econ.addTransaction(game, team, reward, 'task', L(game, `Tip en 13'er: ${correct}/${set.questions.length} rigtige`, `Lucky 13: ${correct}/${set.questions.length} correct`));
   st.count = (st.count || 0) + 1;
   setCooldown(team, 'tip13', cfg.moneyTasks.tip13.cooldownSeconds);
+  noteResult(team, 'tip13', `${correct}/${set.questions.length} rigtige${reward ? `, +${reward} ${cfg.currencyAbbr}` : ''}`);
   gs.logEvent(game, `${team.stableName} løste Tip en 13'er (${correct} rigtige, +${reward} ${cfg.currencyAbbr}).`);
   return { ok: true, correct, total: set.questions.length, reward };
 }
@@ -104,6 +107,7 @@ function submitTidslinje(game, team, orderedNumbers) {
   let reward = Math.round(((tcfg.rewardPerCorrectCard || 0) * correctCount + (success ? tcfg.bonusAllCorrect || 0 : 0)) * taskFactor(game, 'tidslinje'));
   if (!reward && !success) reward = tcfg.rewardOnFail || 0;
   if (reward) econ.addTransaction(game, team, reward, 'task', L(game, `Tidslinjen: ${correctCount}/${correctOrder.length} rigtige`, `The Timeline: ${correctCount}/${correctOrder.length} correct`));
+  noteResult(team, 'tidslinje', `${correctCount}/${correctOrder.length} på rigtig plads${reward ? `, +${reward} ${cfg.currencyAbbr}` : ''}`);
   gs.logEvent(game, `${team.stableName} forsøgte Tidslinjen (${correctCount}/${correctOrder.length} rigtige${reward ? `, +${reward} ${cfg.currencyAbbr}` : ''}).`);
   const res = { ok: true, success, reward, correctCount, total: correctOrder.length };
   if (success) {
@@ -188,6 +192,8 @@ function resolveDuel(game, duel) {
   duel.status = 'resolved';
   setCooldown(from, 'dyst', cfgd.cooldownSeconds);
   setCooldown(to, 'dyst', cfgd.cooldownSeconds);
+  if (from) noteResult(from, 'dyst', winner ? (winner === from ? `Vandt dysten mod ${duel.toStable} (${winsA}-${winsB})` : `Tabte dysten mod ${duel.toStable} (${winsA}-${winsB})`) : `Uafgjort mod ${duel.toStable} (${winsA}-${winsB})`);
+  if (to) noteResult(to, 'dyst', winner ? (winner === to ? `Vandt dysten mod ${duel.fromStable} (${winsB}-${winsA})` : `Tabte dysten mod ${duel.fromStable} (${winsB}-${winsA})`) : `Uafgjort mod ${duel.fromStable} (${winsB}-${winsA})`);
   gs.logEvent(game, `Dyst afgjort: ${winner ? winner.stableName + ' vandt' : 'uafgjort'} (${winsA}-${winsB}).`);
 }
 
@@ -316,6 +322,7 @@ function submitMindPuzzle(game, team, answers) {
 
   if (!allCorrect) {
     setCooldown(team, 'mindpuzzle', MP_PENALTY_SECONDS);
+    noteResult(team, 'mindpuzzle', `Niveau ${levelDef.level}: kontrol fejlede`);
     gs.logEvent(game, `${team.stableName}: Mind Puzzle niveau ${levelDef.level} — kontrol fejlede (${MP_PENALTY_SECONDS}s pause).`);
     return { ok: true, approved: false, penaltySeconds: MP_PENALTY_SECONDS };
   }
@@ -325,6 +332,7 @@ function submitMindPuzzle(game, team, answers) {
   econ.addTransaction(game, team, reward, 'task', L(game, `Mind Puzzle niveau ${levelDef.level} godkendt`, `Mind Puzzle level ${levelDef.level} approved`));
   team.mindPuzzleLevel = (team.mindPuzzleLevel || 0) + 1;
   setCooldown(team, 'mindpuzzle', mpCfg.cooldownSeconds || 300);
+  noteResult(team, 'mindpuzzle', `Niveau ${levelDef.level} godkendt, +${reward} ${cfg.currencyAbbr}`);
   const done = team.mindPuzzleLevel >= mindpuzzle.LEVELS.length;
   gs.logEvent(game, `${team.stableName} løste Mind Puzzle niveau ${levelDef.level} (${levelDef.tier}) — auto-godkendt (+${reward} ${cfg.currencyAbbr})${done ? '. ALLE 20 NIVEAUER FULDFØRT!' : ''}`);
   return { ok: true, approved: true, reward, level: levelDef.level, done };
@@ -350,6 +358,9 @@ function hostResolveApproval(game, teamId, taskId, approve, extra = {}) {
   const team = gs.getTeam(game, teamId);
   if (!team) return { ok: false, error: 'Ukendt hold.' };
   const st = ensureStatus(team, taskId);
+  // v3.15: stations-godkendelse uden ventende anmodning afvises — et dobbeltklik må
+  // ikke udbetale to gange og forringe den aftagende belønning (agent-review 9/12)
+  if (approve && gs.exerciseById(game, taskId) && !st.pending) return { ok: false, error: 'Ingen ventende anmodning fra stalden.' };
   st.pending = false;
   const kind = st.pendingKind;
   st.pendingKind = null; st.pendingMeta = null;
@@ -366,6 +377,7 @@ function hostResolveApproval(game, teamId, taskId, approve, extra = {}) {
     if (ex.progressive) team.mindPuzzleLevel = (team.mindPuzzleLevel || 0) + 1;
     ex.resultHistory.push({ teamId: team.id, reward, at: now() });
     setCooldown(team, ex.id, ex.cooldownSeconds || cfg.auctionExerciseCooldownSeconds);
+    noteResult(team, ex.id, `Godkendt, +${reward} ${cfg.currencyAbbr}`);
     gs.logEvent(game, `${team.stableName}: ${ex.name} godkendt (+${reward} ${cfg.currencyAbbr}).`);
     return { ok: true, approved: true, reward };
   }
@@ -383,6 +395,7 @@ function hostResolveApproval(game, teamId, taskId, approve, extra = {}) {
     if (payout) econ.addTransaction(game, team, payout, 'exercise', `${ex.name}: ${level}`);
     ex.resultHistory.push({ teamId: team.id, level, points, at: now() });
     setCooldown(team, ex.id, ex.cooldownSeconds || 60);
+    noteResult(team, ex.id, `${level} (+${points} ${which}-point${payout ? `, +${payout} ${cfg.currencyAbbr}` : ''})`);
     gs.logEvent(game, `${team.stableName}: ${ex.name} = ${level} (+${points} ${which}-point${payout ? `, +${payout} ${cfg.currencyAbbr}` : ''}).`);
     return { ok: true, approved: true, level, points, payout };
   }
@@ -396,6 +409,7 @@ function hostResolveApproval(game, teamId, taskId, approve, extra = {}) {
     const payout = per25 * (pct / 25) + (pct === 100 ? (cfg.puzzle.rewardFullBonus || 600) : 0);
     st.completed = true;
     econ.addTransaction(game, team, payout, 'task', L(game, `Puslespil: ${pct} % samlet`, `Puzzle: ${pct}% built`));
+    noteResult(team, 'puzzle', `${pct} % samlet, +${payout} ${cfg.currencyAbbr}`);
     gs.logEvent(game, `${team.stableName}: puslespil ${pct} % → +${payout} ${cfg.currencyAbbr}.`);
     return { ok: true, approved: true, percent: pct, payout };
   }
@@ -404,8 +418,23 @@ function hostResolveApproval(game, teamId, taskId, approve, extra = {}) {
   // v3.1: "finaleklar" = pynt hest + staldskilt godkendt (mangler den, koster det slag i finalen)
   const ts = team.taskStatus || {};
   if ((ts.horseStyling && ts.horseStyling.completed) && (ts.stableSign && ts.stableSign.completed)) team.derbyLicense = true;
+  noteResult(team, taskId, 'Markeret fuldført af løbsledelsen');
   gs.logEvent(game, `${team.stableName}: ${taskId} markeret fuldført.`);
   return { ok: true, approved: true };
+}
+
+// v3.15: KL kan afbryde en hængende dyst — den reelle "fanget"-tilstand i koden:
+// et hold med en pending/aktiv dyst kan ikke starte en ny (agent-review 9/12).
+function hostCancelDuel(game, duelId) {
+  const duel = (game.duels || []).find((d) => d.id === duelId);
+  if (!duel) return { ok: false, error: 'Dysten findes ikke.' };
+  if (!['pending', 'active'].includes(duel.status)) return { ok: false, error: 'Dysten er allerede afgjort.' };
+  duel.status = 'cancelled';
+  const from = gs.getTeam(game, duel.fromTeamId);
+  const to = gs.getTeam(game, duel.toTeamId);
+  for (const t of [from, to]) if (t) { delete t.cooldowns.dyst; noteResult(t, 'dyst', 'Dysten blev afbrudt af løbsledelsen'); }
+  gs.logEvent(game, `Dysten mellem ${duel.fromStable} og ${duel.toStable} blev afbrudt af løbsledelsen.`);
+  return { ok: true };
 }
 
 // =========================================================
@@ -483,7 +512,7 @@ module.exports = {
   onCooldown, setCooldown,
   getTip13, submitTip13, getTidslinje, submitTidslinje,
   challengeDuel, respondDuel, submitDuel, duelsForTeam,
-  requestExerciseAttempt, requestTaskApproval, hostResolveApproval, setCreativeBonus,
+  requestExerciseAttempt, requestTaskApproval, hostResolveApproval, setCreativeBonus, hostCancelDuel,
   stationOverview, resolveStationAttempt,
   getMindPuzzle, submitMindPuzzle,
 };
