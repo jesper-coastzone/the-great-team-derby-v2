@@ -367,7 +367,12 @@
   // ---- setup / ready ----
   function stableSetup() {
     const c = el('div');
-    c.appendChild(el('h2', { text: TX('Skab jeres stald', 'Create your stable') }));
+    // v3.16: klar-tjek bor nu på denne slide (den separate klar-tjek-slide udgik)
+    const ready = S.teams.filter((t) => t.ready).length; const joined = S.teams.filter((t) => t.joined).length;
+    c.appendChild(el('div.row.between', {}, [
+      el('h2', { text: TX('Skab jeres stald', 'Create your stable') }),
+      el('h2', { text: `${TX('Klar', 'Ready')}: ${ready}/${joined || S.teams.length} ✓`, style: ready && ready === joined ? 'color:var(--turf)' : '' }),
+    ]));
     const grid = el('div.teamgrid', { style: 'grid-template-columns:repeat(3,1fr);margin-top:1.4vh' });
     S.teams.forEach((t) => grid.appendChild(teamCard(t)));
     c.appendChild(grid);
