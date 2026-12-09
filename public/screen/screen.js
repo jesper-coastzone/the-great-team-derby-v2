@@ -95,10 +95,14 @@
     b.appendChild(el('img', { src: TG.assetURL('logo'), alt: 'The Great Team Derby', style: 'height:3.4vw;width:auto' }));
     // Vis kun tekst ved siden af logoet, hvis eventet har eget kundenavn
     if (S.eventName && S.eventName !== 'The Great Team Derby') b.appendChild(el('div.eyebrow', { text: S.eventName + ' · CoastZone' }));
-    const showCode = ['intro-coastzone', 'program', 'derby-intro', 'stable-setup', 'ready-check'].includes(S.slide.kind);
+    // v3.18: spilkoden vises først fra setup-sliden — tabletterne er logget ind under introen (Betina)
+    const showCode = ['stable-setup', 'ready-check'].includes(S.slide.kind);
     if (showCode) b.appendChild(el('div.code', {}, [el('div.lbl', { text: TX('Spilkode', 'Game code') }), el('div.val', { text: S.code })]));
     return b;
   }
+
+  // v3.18: spillets navn følger temaet — juleudgaven hedder The Great Christmas Derby overalt
+  function DERBY() { return S.theme === 'jul' ? 'The Great Christmas Derby' : 'The Great Team Derby'; }
 
   function slideContent() {
     if (S.screenMessageOverride) return el('div.center', {}, [el('h1', { text: S.screenMessageOverride })]);
@@ -119,11 +123,15 @@
       case 'paddock-intro': return explainCards(TX('Paddocken — sådan virker den', 'The Paddock — how it works'), TX('Nyt element · følg med her', 'New element · follow along here'), [
         [TX('🏇', '🏇'), TX('Jockey-auktionen', 'The Jockey Auction'), TX('Byd på dagens seks jockeyer — ÉN til hver stald. Hyren betales af Staldkassen og gælder kun sæsonens løb.', "Bid on the day's six jockeys — ONE per stable. The hire is paid from the Stable Fund and covers this season's race only.")],
         ['🏆', TX('Præmietavlen', 'The prize board'), TX('Før hvert løb ser I dagens præmier — og husk: vinderhestens værdi FORDOBLES. Så ved I, hvad der er værd at investere i.', "Before every race you see the day's prizes — and remember: the winning horse's value is DOUBLED.")],
-        ['🥕', TX('Dagsform', 'Race-day form'), TX('Køb gulerødder, pep-talk eller stjernefoder til hesten. Virker KUN i det næste løb.', 'Buy carrots, a pep talk or star feed for the horse. Works ONLY in the next race.')],
+        [S.theme === 'jul' ? '🥮' : '🥕', TX('Dagsform', 'Race-day form'), S.theme === 'jul'
+          ? TX('Køb æbleskiver, gløgg & pep-talk eller julestjernefoder til hesten. Virker KUN i det næste løb.', 'Buy æbleskiver, gløgg & pep talk or Christmas star feed for the horse. Works ONLY in the next race.')
+          : TX('Køb gulerødder, pep-talk eller stjernefoder til hesten. Virker KUN i det næste løb.', 'Buy carrots, a pep talk or star feed for the horse. Works ONLY in the next race.')],
         ['🎫', TX('Odds-tavlen', 'The odds board'), TX('Sæt ét væddemål pr. stald på den hest, I tror vinder — også jeres egen. Rammer I rigtigt, får I indsats × odds.', 'Place one bet per stable on the horse you think will win — including your own. Guess right and you get stake × odds.')],
       ], TX('Paddocken åbner på næste slide — 3 minutter, så gælder det!', 'The Paddock opens on the next slide — 3 minutes, then it counts!'))
       case 'race-intro': return explainCards(TX('Løbet — sådan virker det', 'The Race — how it works'), TX('Nyt element · følg med her', 'New element · follow along here'), [
-        ['🎲', TX('Først i mål — i fælles slag-runder', 'First home — in shared roll rounds'), TX('Alle stalde slår i samme tidsvindue, runde efter runde, til mindst én stald er FORBI felt 25. Målrunden spilles færdig — stalden længst fremme vinder. Jockey og pep-talk løfter BUNDEN, hest og gulerødder løfter TOPPEN.', 'All stables roll in the same time window, round after round, until at least one stable is PAST space 25. The final round is completed — the stable furthest ahead wins. The jockey and pep talk lift the BOTTOM, carrots lift the TOP.')],
+        ['🎲', TX('Først i mål — i fælles slag-runder', 'First home — in shared roll rounds'), S.theme === 'jul'
+          ? TX('Alle stalde slår i samme tidsvindue, runde efter runde, til mindst én stald er FORBI felt 25. Målrunden spilles færdig — stalden længst fremme vinder. Jockey og gløgg & pep-talk løfter BUNDEN, hest og æbleskiver løfter TOPPEN.', 'All stables roll in the same time window, round after round, until at least one stable is PAST space 25. The final round is completed — the stable furthest ahead wins. The jockey and gløgg & pep talk lift the BOTTOM, æbleskiver lift the TOP.')
+          : TX('Alle stalde slår i samme tidsvindue, runde efter runde, til mindst én stald er FORBI felt 25. Målrunden spilles færdig — stalden længst fremme vinder. Jockey og pep-talk løfter BUNDEN, hest og gulerødder løfter TOPPEN.', 'All stables roll in the same time window, round after round, until at least one stable is PAST space 25. The final round is completed — the stable furthest ahead wins. The jockey and pep talk lift the BOTTOM, carrots lift the TOP.')],
         ['⚡', TX('Alt kan ske', 'Anything can happen'), TX('Dyrlægetjek, vind og publikum rammer tilfældigt — og heste langt bagud får en opløbsfight-bonus.', 'Vet checks, wind and the crowd strike at random — and horses far behind get a home-stretch bonus.')],
         ['🏁', TX('Målstregen', 'The finish line'), TX('Længst fremme vinder: dagens 1. præmie og flest løbspoint. Væddemål udbetales lige efter løbet.', "Furthest ahead wins: the day's 1st prize and the most Race Points. Bets pay out right after the race.")],
       ], TX('Gør jer klar — hestene føres til start!', 'Get ready — the horses are being led to the start!'))
@@ -131,7 +139,7 @@
       case 'race': return raceTrack(S.slide.screenTitle);
       case 'leaderboard': return leaderboard(TX('Stillingen — løbspoint', 'Standings — Race Points'));
       case 'derby-readiness': return readiness();
-      case 'final-race': return raceTrack('The Great Team Derby');
+      case 'final-race': return raceTrack(DERBY());
       case 'creative-podium': return creativePodiumSlide();
       case 'winners-circle': return winnersCircle();
       case 'final-reveal': return reveal();
@@ -142,10 +150,12 @@
 
   // ---- intro slides ----
   function intro() {
+    // v3.18: vi byder velkommen til SPILLET, ikke til os selv — CoastZone signeres diskret i hjørnet (Betina)
     const c = el('div');
     c.appendChild(el('div.eyebrow', { text: TX('Velkommen til', 'Welcome to') }));
-    c.appendChild(el('h1', { text: 'CoastZone' }));
-    c.appendChild(el('p.lead', { text: TX('Vi skaber teamoplevelser der bliver husket. I dag går vi på banen til The Great Team Derby.', 'We create team experiences to remember. Today we take to the track for The Great Team Derby.') }));
+    c.appendChild(el('h1', { text: DERBY() }));
+    c.appendChild(el('p.lead', { text: TX(`Vi skaber teamoplevelser der bliver husket. I dag går vi på banen til ${DERBY()}.`, `We create team experiences to remember. Today we take to the track for ${DERBY()}.`) }));
+    c.appendChild(el('div', { style: 'position:fixed;right:5vw;bottom:4vh;font-family:var(--font-display);font-weight:800;font-size:1.6vw;color:var(--text-dim);letter-spacing:1px', text: 'CoastZone' }));
     return c;
   }
   function derbyIntro() {
@@ -178,7 +188,7 @@
   function howToWin() {
     const c = el('div');
     c.appendChild(el('h1', { text: TX('Sådan vinder I', 'How to win'), style: 'font-size:5vw' }));
-    const steps = [TX('Tjen Derby Dollars på opgaver og stationer', 'Earn Derby Dollars on tasks and stations'), TX('Brug dem klogt i Paddocken før hvert løb', 'Spend them wisely in the Paddock before every race'), TX('Placeringen i løbet giver LØBSPOINT', 'Your finishing position earns RACE POINTS'), TX('Finalen — The Great Team Derby — giver dobbelt', 'The final — The Great Team Derby — pays double')];
+    const steps = [TX('Tjen Derby Dollars på opgaver og stationer', 'Earn Derby Dollars on tasks and stations'), TX('Brug dem klogt i Paddocken før hvert løb', 'Spend them wisely in the Paddock before every race'), TX('Placeringen i løbet giver LØBSPOINT', 'Your finishing position earns RACE POINTS'), TX(`Finalen — ${DERBY()} — giver dobbelt`, `The final — ${DERBY()} — pays double`)];
     const list = el('div', { style: 'margin-top:1vh' });
     steps.forEach((s, i) => list.appendChild(el('div.row', { style: 'font-size:2vw;padding:.6vh 0' }, [el('span.num', { style: 'color:var(--gold);width:2.5vw', text: String(i + 1) }), el('span', { text: s })])));
     c.appendChild(list);
@@ -191,7 +201,7 @@
     const steps = [
       { t: TX('Træning', 'Training'), d: TX('Løs opgaver og stationer · tjen Derby Dollars', 'Solve tasks and stations · earn Derby Dollars'), icon: 'puslespil-opgaver', color: '#2A4B3B' },
       { t: TX('Paddocken', 'The Paddock'), d: TX('Jockey-auktion · dagsform · odds-tavlen', 'Jockey auction · race-day form · the odds board'), icon: 'hammer-auktion', color: '#B8A993' },
-      { t: TX('Løbet', 'The Race'), d: TX('5 spurter — placeringen giver løbspoint', '5 sprints — placement earns Race Points'), icon: 'maalflag', color: '#6F191E' },
+      { t: TX('Løbet', 'The Race'), d: TX('Først i mål — placeringen giver løbspoint', 'First home — placement earns Race Points'), icon: 'maalflag', color: '#6F191E' },
     ];
     const loop = el('div', { style: 'display:flex;align-items:stretch;gap:.8vw' });
     steps.forEach((s, i) => {
@@ -208,7 +218,7 @@
     const fin = el('div', { style: 'flex:1;background:var(--navy);color:#fff;border-radius:18px;padding:1.1vw 1.5vw;display:flex;align-items:center;gap:1.2vw;box-shadow:var(--shadow-lg)' });
     fin.appendChild(el('div', { style: 'width:4vw;height:4vw;flex:none', html: TG.assetTag('pokal') }));
     fin.appendChild(el('div', {}, [
-      el('div', { style: 'font-family:var(--font-display);font-weight:800;font-size:1.8vw', text: TX('Til sidst: The Great Team Derby', 'At the end: The Great Team Derby') }),
+      el('div', { style: 'font-family:var(--font-display);font-weight:800;font-size:1.8vw', text: TX(`Til sidst: ${DERBY()}`, `At the end: ${DERBY()}`) }),
       el('div', { style: 'font-size:1.15vw;opacity:.85', text: TX('Finalen vejer dobbelt i løbspoint — der er altid plads til comeback', 'The final counts double in Race Points — there is always room for a comeback') }),
     ]));
     bottom.appendChild(fin);
@@ -858,7 +868,7 @@
   // ---- readiness ----
   function readiness() {
     const c = el('div');
-    c.appendChild(el('h2', { text: TX('Klar til The Great Team Derby', 'Ready for The Great Team Derby') }));
+    c.appendChild(el('h2', { text: TX(`Klar til ${DERBY()}`, `Ready for ${DERBY()}`) }));
     const grid = el('div.teamgrid', { style: 'margin-top:1vh' });
     S.teams.filter((t) => t.joined).forEach((t) => {
       const card = el('div.teamcard');
@@ -874,7 +884,7 @@
   // ---- Den Kreative Kåring (v3.5): eget punkt mellem sidste træning og finalens Paddock ----
   function creativePodiumSlide() {
     const c = el('div', { style: 'display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;text-align:center' });
-    c.appendChild(el('div.eyebrow', { text: 'The Great Team Derby' }));
+    c.appendChild(el('div.eyebrow', { text: DERBY() })); // v3.18: følger temaet
     c.appendChild(el('h1', { text: TX('🎨 Den Kreative Kåring', '🎨 The Creative Awards'), style: 'font-size:5vw' }));
     const cp = S.creativePodium;
     if (!cp || !cp.length) {
@@ -894,16 +904,31 @@
 
   // ---- Vindercirklen (v3.3): ceremoni-slide FØR vinderen afsløres — røber ingen placeringer ----
   function winnersCircle() {
+    // v3.18 (Betina): pokal-teksten udgik — siden ER podiet. Hosten afslører
+    // 3., 2. og 1. pladsen ét klik ad gangen (S.podiumReveal 0-3).
     const c = el('div', { style: 'display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;text-align:center' });
-    c.appendChild(el('div.eyebrow', { text: 'The Great Team Derby' }));
-    c.appendChild(el('h1', { text: TX('Vindercirklen', "The Winner's Circle"), style: 'font-size:5vw' }));
-    const pk = el('div', { style: 'width:14vw;height:14vw;margin:1.5vh auto' });
+    c.appendChild(el('div.eyebrow', { text: DERBY() }));
+    c.appendChild(el('h1', { text: TX('Vindercirklen', "The Winner's Circle"), style: 'font-size:4.4vw' }));
+    const pk = el('div', { style: 'width:9vw;height:9vw;margin:.8vh auto' });
     pk.appendChild(TG.assetImg('pokal', { style: 'width:100%;height:100%' }));
     c.appendChild(pk);
-    c.appendChild(el('p.lead', { style: 'font-size:2vw;max-width:60vw', text: TX('Diplomerne uddeles — og om lidt afsløres den samlede vinder af The Great Team Derby…', 'The awards are handed out — and in a moment the overall winner of The Great Team Derby is revealed…') }));
-    const parade = el('div', { style: 'display:flex;gap:1vw;justify-content:center;margin-top:2.5vh;flex-wrap:wrap;max-width:80vw' });
-    S.teams.forEach((t) => parade.appendChild(el('div.chip', { style: `border:2px solid ${t.color.hex};font-size:1.3vw;padding:.5vw 1.1vw`, text: '🏇 ' + t.stableName })));
-    c.appendChild(parade);
+    const pr = S.podiumReveal || 0;
+    const rank = S.ranking || [];
+    const podium = el('div', { style: 'display:flex;align-items:flex-end;gap:1.6vw;justify-content:center;margin-top:2vh' });
+    // klassisk podie-opstilling: 2 · 1 · 3
+    [[1, 2, '🥈', 18], [0, 3, '🥇', 23], [2, 1, '🥉', 15]].forEach(([idx, step, medal, h]) => {
+      const revealed = pr >= step;
+      const r = rank[idx];
+      const box = el('div', { style: `width:16vw;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:.6vh` });
+      box.appendChild(el('div', { style: 'font-size:2.6vw', text: medal }));
+      box.appendChild(el('div', { style: `font-family:var(--font-display);font-weight:800;font-size:${revealed ? '1.8vw' : '2.6vw'};color:var(--navy);min-height:2.6vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:16vw`, text: revealed && r ? r.stableName : '?' }));
+      if (revealed && r) box.appendChild(el('div.mini', { style: 'font-size:1.2vw', text: (r.racePoints || 0) + TX(' løbspoint', ' Race Points') }));
+      const col = el('div', { style: `width:100%;height:${h}vh;background:${revealed && r ? r.color.hex : 'var(--line)'};border-radius:.8vw .8vw 0 0;display:flex;align-items:flex-start;justify-content:center;padding-top:.8vh;color:#fff;font-weight:800;font-size:2.2vw;font-family:var(--font-num,inherit);transition:background .6s`, text: String(idx + 1) });
+      box.appendChild(col);
+      podium.appendChild(box);
+    });
+    c.appendChild(podium);
+    if (pr >= 3 && window.__podiumConfetti !== S.code) { window.__podiumConfetti = S.code; setTimeout(confetti, 300); }
     return c;
   }
 
@@ -917,16 +942,27 @@
     const hw = el('div.heroH'); hw.appendChild(horse); spot.appendChild(hw);
     const pk = el('div.pokal'); pk.appendChild(TG.assetImg('pokal', { style: 'width:100%;height:100%' })); spot.appendChild(pk);
     c.appendChild(spot);
-    c.appendChild(el('div.eyebrow', { text: TX('Vinderen af The Great Team Derby', 'The winner of The Great Team Derby') }));
+    c.appendChild(el('div.eyebrow', { text: TX(`Vinderen af ${DERBY()}`, `The winner of ${DERBY()}`) }));
     c.appendChild(el('h1', { text: winner.stableName, style: 'font-size:6vw' }));
     c.appendChild(el('div.big-num', { text: (winner.racePoints || 0) + TX(' løbspoint', ' Race Points'), style: 'margin:1vh 0;font-size:6vw' }));
-    // v3.3: hele slutstillingen i løbspoint (tiebreak: finale → seneste løb → Staldkassen)
-    const lb = el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(20vw,1fr));gap:.4vw 1.6vw;margin:1.5vh auto 0;width:min(76vw,100%);text-align:left' });
-    (S.ranking || []).forEach((r) => lb.appendChild(el('div.row.between', { style: 'font-size:1.45vw;padding:.35vh .9vw;background:#fff;border-radius:.5vw;border:1px solid var(--line)' }, [
-      el('span', {}, [el('b', { text: r.place + '.' }), el('span', { style: `display:inline-block;width:.9vw;height:.9vw;border-radius:50%;background:${r.color ? r.color.hex : '#999'};margin:0 .5vw` }), el('span', { text: r.stableName })]),
-      el('b.num', { text: (r.racePoints || 0) + ' p' }),
+    // v3.18 (Betina): podie med 1-2-3 øverst — resten i liste fra nr. 4
+    const top3 = (S.ranking || []).slice(0, 3);
+    const pod = el('div', { style: 'display:flex;gap:1.2vw;justify-content:center;margin:1.2vh auto 0' });
+    top3.forEach((r, i) => pod.appendChild(el('div', { style: `background:#fff;border:3px solid ${r.color ? r.color.hex : '#999'};border-radius:1vw;padding:.8vw 1.6vw;box-shadow:var(--shadow);${i === 0 ? 'transform:scale(1.12);' : ''}` }, [
+      el('div', { style: 'font-size:2vw', text: ['🥇', '🥈', '🥉'][i] }),
+      el('div', { style: 'font-family:var(--font-display);font-weight:800;font-size:1.6vw;color:var(--navy)', text: r.stableName }),
+      el('div.mini', { style: 'font-size:1.1vw', text: (r.racePoints || 0) + ' p' }),
     ])));
-    c.appendChild(lb);
+    c.appendChild(pod);
+    const rest = (S.ranking || []).slice(3);
+    if (rest.length) {
+      const lb = el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(20vw,1fr));gap:.4vw 1.6vw;margin:1.4vh auto 0;width:min(76vw,100%);text-align:left' });
+      rest.forEach((r) => lb.appendChild(el('div.row.between', { style: 'font-size:1.45vw;padding:.35vh .9vw;background:#fff;border-radius:.5vw;border:1px solid var(--line)' }, [
+        el('span', {}, [el('b', { text: r.place + '.' }), el('span', { style: `display:inline-block;width:.9vw;height:.9vw;border-radius:50%;background:${r.color ? r.color.hex : '#999'};margin:0 .5vw` }), el('span', { text: r.stableName })]),
+        el('b.num', { text: (r.racePoints || 0) + ' p' }),
+      ])));
+      c.appendChild(lb);
+    }
     if (window.__confettiReveal !== S.code) { window.__confettiReveal = S.code; setTimeout(confetti, 400); }
     return c;
   }
