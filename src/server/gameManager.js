@@ -31,8 +31,11 @@ function goToSlide(game, index) {
 }
 
 function enterPhase(game, slide) {
-  // v3.1: opgaver og stationer låses op første gang træningen rammes — og forbliver åbne
-  if (slide.phase === PHASES.ROUND) game.tasksUnlocked = true;
+  // v3.14: opgaver og stationer er åbne fra FØRSTE trænings-slide og frem — bladrer
+  // hosten tilbage til intro/planlægning/pre-season, låses de igen (Betinas test 9/12:
+  // man kunne bladre forbi træningen under forberedelse og efterlade opgaverne åbne)
+  const firstRound = game.deck.findIndex((s) => s.phase === PHASES.ROUND);
+  game.tasksUnlocked = firstRound >= 0 && game.activeSlideIndex >= firstRound;
   switch (slide.phase) {
     case PHASES.AUCTION: {
       const round = slide.meta.round;
