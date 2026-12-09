@@ -43,6 +43,23 @@
     stage.appendChild(content);
     root.appendChild(stage);
     if (document.getElementById('raceStage')) updateRace();
+    fitContent(content); // v3.14: skaler indhold der ikke kan være på skærmen
+  }
+
+  // v3.14: auto-fit — slides med meget indhold (mange stalde, lange tekster) skaleres
+  // ned, så ALT altid er med på skærmen/TV'et (Betina 9/12: manglende tekst og teams).
+  function fitContent(content) {
+    const fit = () => {
+      try {
+        content.style.transform = '';
+        content.style.transformOrigin = 'top center';
+        const s = Math.min(1, content.clientHeight / content.scrollHeight, content.clientWidth / content.scrollWidth);
+        if (s < 0.995) content.style.transform = `scale(${s.toFixed(3)})`;
+      } catch (e) { /* ignore */ }
+    };
+    requestAnimationFrame(fit);
+    setTimeout(fit, 450); // igen når fonte/billeder er landet
+    if (!window.__fitResize) { window.__fitResize = true; window.addEventListener('resize', () => { const c = document.querySelector('.content'); if (c) { const ev = () => { c.style.transform = ''; const s = Math.min(1, c.clientHeight / c.scrollHeight, c.clientWidth / c.scrollWidth); if (s < 0.995) { c.style.transformOrigin = 'top center'; c.style.transform = `scale(${s.toFixed(3)})`; } }; requestAnimationFrame(ev); } }); }
   }
 
   // ---- Forandringskort på storskærmen ----
