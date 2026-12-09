@@ -337,6 +337,13 @@ function register(io) {
     }, cb));
     socket.on('host:cancelDuel', (p, cb) => hostMut((g) => tasks.hostCancelDuel(g, p.duelId), cb));
 
+    // v3.18: Vindercirklens klik-kåring — afslør 3., 2. og 1. pladsen ét klik ad gangen
+    socket.on('host:podiumReveal', (p, cb) => hostMut((g) => {
+      g.podiumReveal = Math.max(0, Math.min(3, Math.round(Number(p && p.step) || 0)));
+      gs.logEvent(g, g.podiumReveal ? `Vindercirklen: ${['', '3.', '2.', '1.'][g.podiumReveal]} plads afsløret.` : 'Vindercirklen nulstillet.');
+      return { ok: true };
+    }, cb));
+
     socket.on('host:cancelTrade', (p, cb) => hostMut((g) => trades.hostCancelTrade(g, p.tradeId), cb));
 
     // ---------- HOST: debug/test ----------
