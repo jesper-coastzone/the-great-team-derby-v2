@@ -31,11 +31,13 @@ function goToSlide(game, index) {
 }
 
 function enterPhase(game, slide) {
-  // v3.14: opgaver og stationer er åbne fra FØRSTE trænings-slide og frem — bladrer
-  // hosten tilbage til intro/planlægning/pre-season, låses de igen (Betinas test 9/12:
-  // man kunne bladre forbi træningen under forberedelse og efterlade opgaverne åbne)
+  // v3.14: opgaver låses på slides FØR første træning. v3.18 (Betina 9/12 aften):
+  // på en TRÆNINGS-slide åbner opgaverne først, når hosten starter runde-timeren
+  // for netop den sæson — "tiden sættes i gang". Øvrige faser efter træningsstart
+  // beholder deres tilstand (åbne), så ingen fanges i Paddock/løb.
   const firstRound = game.deck.findIndex((s) => s.phase === PHASES.ROUND);
-  game.tasksUnlocked = firstRound >= 0 && game.activeSlideIndex >= firstRound;
+  if (firstRound >= 0 && game.activeSlideIndex < firstRound) game.tasksUnlocked = false;
+  else if (slide.phase === PHASES.ROUND) game.tasksUnlocked = !!(game.timers.round && game.timers.round.forRound === game.currentRound);
   switch (slide.phase) {
     case PHASES.AUCTION: {
       const round = slide.meta.round;
@@ -111,8 +113,9 @@ function setStableInfo(game, team, info) {
 // ---------------- Timere ----------------
 function startRoundTimer(game, seconds) {
   const s = seconds || game.settings.roundLengthSeconds;
-  game.timers.round = { endsAt: now() + s * 1000, length: s };
-  gs.logEvent(game, `Rundetimer startet (${Math.round(s / 60)} min).`);
+  game.timers.round = { endsAt: now() + s * 1000, length: s, forRound: game.currentRound }; // v3.18: timeren hører til sæsonen
+  game.tasksUnlocked = true; // v3.18: opgaverne åbner, når tiden sættes i gang
+  gs.logEvent(game, `Rundetimer startet (${Math.round(s / 60)} min) — opgaverne er åbne.`);
   return { ok: true };
 }
 function stopRoundTimer(game) { delete game.timers.round; return { ok: true }; }
