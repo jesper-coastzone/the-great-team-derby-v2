@@ -104,7 +104,7 @@ function setStableInfo(game, team, info) {
   if (info.horseName != null) team.horseName = String(info.horseName).slice(0, 40);
   if (info.jockeyName != null) team.jockeyName = String(info.jockeyName).slice(0, 40);
   if (info.managerName != null) team.managerName = String(info.managerName).slice(0, 40); // staldansvarlig (v2.17)
-  if (info.ready != null) team.ready = !!info.ready;
+  if (info.ready != null) team.ready = team.ready || !!info.ready; // v3.16: klar er endelig — kun host:editTeam kan fortryde
   return { ok: true };
 }
 
