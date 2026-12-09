@@ -159,11 +159,165 @@
     const sy = window.scrollY; // v3.10: bevar scroll — konsollen hoppede en linje op ved hvert state-push
     clear(root);
     root.appendChild(hostbar());
+    root.appendChild(tabbar()); // v3.15: to faner — Afvikling / Opsætning & ekstra
     const wrap = el('div.wrap');
     wrap.appendChild(leftCol());
     wrap.appendChild(rightCol());
     root.appendChild(wrap);
+    if (window.__openTeamId) root.appendChild(teamCard()); // v3.15: staldkortet overlever re-renders
     if (sy) window.scrollTo(0, sy);
+  }
+
+  // v3.15: fanebar — slide-styringen (leftCol) er altid synlig; kun højre kolonne filtreres.
+  // Fanen gemmes i window.__hostTab (samme mønster som __rankOpen — overlever state-pushes).
+  function tabbar() {
+    const bar = el('div', { style: 'display:flex;gap:8px;margin:10px 0 2px' });
+    const pend = (S.pendingApprovals || []).length;
+    [['run', '🏇 Afvikling' + (pend ? ` · 🔔 ${pend}` : '')], ['setup', '⚙️ Opsætning & ekstra']].forEach(([id, label]) => {
+      const active = (window.__hostTab || 'run') === id;
+      const b = el('button.btn.sm' + (active ? '.gold' : '.ghost'), { text: label });
+      if (!active) b.addEventListener('click', () => { window.__hostTab = id; render(); });
+      bar.appendChild(b);
+    });
+    return bar;
+  }
+
+  // v3.15: KL-staldkortet — ét sted at redde et fanget hold (godkend, nulstil, afbryd dyst, giv DD)
+  function teamCard() {
+    const t = S.teams.find((x) => x.id === window.__openTeamId);
+    if (!t) { window.__openTeamId = null; return el('div'); }
+    const ht = (S.hostTeams || []).find((x) => x.id === t.id) || { cooldowns: {}, taskStatus: {} };
+    const labelFor = (id) => { const ex = ((S.auction || {}).exercises || []).find((e) => e.id === id); return ex ? ex.name : ({ tip13: "Tip en 13'er", tidslinje: 'Tidslinjen', dyst: 'Dysten', mindpuzzle: 'Mind Puzzle' })[id] || taskLabel(id); };
+    const ov = el('div', { style: 'position:fixed;inset:0;background:rgba(3,15,25,.45);z-index:60;display:flex;align-items:flex-start;justify-content:center;padding:4vh 2vw;overflow:auto' });
+    ov.addEventListener('click', (e) => { if (e.target === ov) { window.__openTeamId = null; render(); } });
+    const card = el('div.card', { style: 'max-width:640px;width:100%;max-height:88vh;overflow:auto' });
+
+    const head = el('div.row.between');
+    head.appendChild(el('div', { style: 'display:flex;gap:10px;align-items:center' }, [
+      el('div.badge', { style: `background:${t.color.hex};width:30px;height:30px;font-size:15px`, text: String(t.teamNumber) }),
+      el('div', {}, [el('b', { text: t.stableName, style: 'font-size:17px' }), el('div.mini', { text: `${t.connected ? '🟢 online' : '🔴 offline'} · ${money(t.cash)} kontant · ${Math.round(t.racePoints || 0)} løbspoint${t.derbyLicense ? ' · 🎫 licens' : ''}` })]),
+    ]));
+    const close = el('button.btn.sm.ghost', { text: '✕ Luk' });
+    close.addEventListener('click', () => { window.__openTeamId = null; render(); });
+    head.appendChild(close);
+    card.appendChild(head);
+
+    // 1) Ventende godkendelser for netop denne stald (samme kontroller som Godkendelser-panelet)
+    const myPend = (S.pendingApprovals || []).filter((p) => p.teamId === t.id);
+    if (myPend.length) {
+      card.appendChild(el('h3', { text: '🔒 Venter på jeres godkendelse', style: 'margin-top:12px' }));
+      myPend.forEach((p) => {
+        const box = el('div.approve');
+        box.appendChild(el('div', {}, [el('b', { text: p.meta.exerciseName || labelFor(p.taskId) })]));
+        if (p.kind === 'auction-performance') {
+          const sel = el('select', { style: 'margin:6px 0' });
+          ['pass', 'bronze', 'silver', 'gold'].forEach((l) => sel.appendChild(el('option', { value: l, text: l })));
+          const ap = el('button.btn.sm.turf', { text: 'Godkend resultat' });
+          ap.addEventListener('click', () => TG.emit('host:approve', { teamId: t.id, taskId: p.taskId, approve: true, extra: { level: sel.value } }).then(check));
+          box.appendChild(el('div.row', {}, [sel, ap]));
+        } else if (p.taskId === 'puzzle') {
+          const sel = el('select', { style: 'margin:6px 0' });
+          [['25', '25 %'], ['50', '50 %'], ['75', '75 %'], ['100', '100 %']].forEach(([v, l]) => { const o = el('option', { value: v, text: l }); if (v === '100') o.selected = true; sel.appendChild(o); });
+          const ap = el('button.btn.sm.turf', { text: 'Godkend %' });
+          ap.addEventListener('click', () => TG.emit('host:approve', { teamId: t.id, taskId: p.taskId, approve: true, extra: { percent: Number(sel.value) } }).then(check));
+          box.appendChild(el('div.row', {}, [sel, ap]));
+        } else {
+          const ap = el('button.btn.sm.turf', { text: 'Godkend' });
+          ap.addEventListener('click', () => TG.emit('host:approve', { teamId: t.id, taskId: p.taskId, approve: true }).then(check));
+          box.appendChild(el('div.row', { style: 'margin-top:6px' }, [ap]));
+        }
+        card.appendChild(box);
+      });
+    }
+
+    // 2) Aktive ventetider (cooldowns) — det hyppigste "fanget"-scenarie
+    const now0 = Date.now();
+    const cds = Object.entries(ht.cooldowns || {}).filter(([, until]) => until > now0);
+    if (cds.length) {
+      card.appendChild(el('h3', { text: '⏳ Ventetider', style: 'margin-top:12px' }));
+      cds.forEach(([taskId, until]) => {
+        const secs = Math.ceil((until - now0) / 1000);
+        const row = el('div.row', { style: 'gap:8px;align-items:center;margin:4px 0' });
+        row.appendChild(el('span', { style: 'flex:1', text: `${labelFor(taskId)} — ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} tilbage` }));
+        const b = el('button.btn.sm.gold', { text: 'Nulstil' });
+        b.addEventListener('click', () => TG.emit('host:clearCooldown', { teamId: t.id, taskId }).then(check));
+        row.appendChild(b);
+        card.appendChild(row);
+      });
+    }
+
+    // 3) Hængende dyst — kan blokere holdet helt
+    (S.hostDuels || []).filter((d) => [d.fromTeamId, d.toTeamId].includes(t.id)).forEach((d) => {
+      const row = el('div.row', { style: 'gap:8px;align-items:center;margin:8px 0' });
+      row.appendChild(el('span', { style: 'flex:1', text: `⚔️ ${d.status === 'pending' ? 'Ubesvaret' : 'Igangværende'} dyst: ${d.fromStable} mod ${d.toStable}` }));
+      const b = el('button.btn.sm.ghost', { text: 'Afbryd dysten (ingen taber penge)' });
+      b.addEventListener('click', () => { if (confirm('Afbryd dysten? Begge stalde kan straks starte en ny.')) TG.emit('host:cancelDuel', { duelId: d.id }).then(check); });
+      row.appendChild(b);
+      card.appendChild(row);
+    });
+
+    // 4) Seneste svar & resultater
+    card.appendChild(el('h3', { text: '📋 Seneste svar & resultater', style: 'margin-top:12px' }));
+    const results = Object.entries(ht.taskStatus || {}).filter(([, s]) => s.lastResult).sort((a, b) => b[1].lastResult.at - a[1].lastResult.at).slice(0, 6);
+    if (!results.length) card.appendChild(el('p.mini', { text: 'Ingen registrerede resultater endnu.' }));
+    results.forEach(([taskId, s]) => {
+      const d = new Date(s.lastResult.at);
+      card.appendChild(el('div.mini', { style: 'margin:3px 0', text: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${labelFor(taskId)}: ${s.lastResult.text}` }));
+    });
+
+    // 5) Manuel godkendelse (kreative + puslespil) — hvis stalden er fanget eller noget blev glemt
+    card.appendChild(el('h3', { text: '✅ Godkend manuelt', style: 'margin-top:12px' }));
+    [['horseStyling', 'Pynt hest'], ['stableSign', 'Staldskilt']].forEach(([id, label]) => {
+      const st = (ht.taskStatus || {})[id] || {};
+      const row = el('div.row', { style: 'gap:8px;align-items:center;margin:4px 0' });
+      row.appendChild(el('span', { style: 'flex:1', text: `${st.completed ? '✅' : '⬜'} ${label}` }));
+      if (!st.completed) {
+        const b = el('button.btn.sm.turf', { text: 'Markér godkendt' });
+        b.addEventListener('click', () => TG.emit('host:approve', { teamId: t.id, taskId: id, approve: true }).then(check));
+        row.appendChild(b);
+      }
+      card.appendChild(row);
+    });
+    const pz = (ht.taskStatus || {}).puzzle || {};
+    const pzRow = el('div.row', { style: 'gap:8px;align-items:center;margin:4px 0' });
+    pzRow.appendChild(el('span', { style: 'flex:1', text: `${pz.completed ? '✅' : '⬜'} Puslespil` }));
+    if (!pz.completed) {
+      const sel = el('select');
+      [['25', '25 %'], ['50', '50 %'], ['75', '75 %'], ['100', '100 %']].forEach(([v, l]) => { const o = el('option', { value: v, text: l }); if (v === '100') o.selected = true; sel.appendChild(o); });
+      const b = el('button.btn.sm.turf', { text: 'Godkend %' });
+      b.addEventListener('click', () => TG.emit('host:approve', { teamId: t.id, taskId: 'puzzle', approve: true, extra: { percent: Number(sel.value) } }).then(check));
+      pzRow.appendChild(sel); pzRow.appendChild(b);
+    }
+    card.appendChild(pzRow);
+
+    // 6) Giv Derby Dollars — med grund, så loggen og holdets tablet forklarer sig selv
+    card.appendChild(el('h3', { text: '💰 Giv Derby Dollars', style: 'margin-top:12px' }));
+    const reason = el('select', { style: 'margin:4px 0' });
+    ['Teknisk uheld', 'Bonus fra løbsledelsen', 'Rettelse'].forEach((r) => reason.appendChild(el('option', { value: r, text: r })));
+    card.appendChild(reason);
+    const quick = el('div.row', { style: 'gap:8px;flex-wrap:wrap' });
+    [500, 1000, 2000].forEach((a) => {
+      const b = el('button.btn.sm.gold', { text: '+' + a });
+      b.addEventListener('click', () => TG.emit('host:addMoney', { teamId: t.id, amount: a, reason: reason.value }).then(check));
+      quick.appendChild(b);
+    });
+    const inp = el('input', { type: 'number', placeholder: '± beløb', style: 'width:100px' });
+    const give2 = el('button.btn.sm.turf', { text: 'Giv' });
+    give2.addEventListener('click', () => { const a = Math.round(Number(inp.value) || 0); if (a) TG.emit('host:addMoney', { teamId: t.id, amount: a, reason: reason.value }).then((r) => { if (r.ok) inp.value = ''; check(r); }); });
+    quick.appendChild(inp); quick.appendChild(give2);
+    card.appendChild(quick);
+
+    // 7) Diskret: ret navn/tal + skjul stald
+    const foot = el('div.row', { style: 'gap:8px;margin-top:14px' });
+    const nm = el('button.btn.sm.ghost', { text: '✎ Ret navn/beløb/point' });
+    nm.addEventListener('click', () => editTeam(t));
+    const hd = el('button.btn.sm.ghost', { text: '⏸ Skjul stald' });
+    hd.addEventListener('click', () => { if (confirm(`Skjul ${t.stableName}? Stalden udgår af løb, odds og stillinger — kan vises igen.`)) { window.__openTeamId = null; TG.emit('host:benchTeam', { teamId: t.id }).then(check); } });
+    foot.appendChild(nm); foot.appendChild(hd);
+    card.appendChild(foot);
+
+    ov.appendChild(card);
+    return ov;
   }
 
   function hostbar() {
@@ -450,9 +604,13 @@
   // ---------- RIGHT ----------
   function rightCol() {
     const col = el('div.col');
-    col.appendChild(approvalsPanel());
-    col.appendChild(rankingPanel());
-    col.appendChild(teamsPanel());
+    // v3.15: fane-filter — Afvikling viser kun det, KL bruger under pres
+    if ((window.__hostTab || 'run') === 'run') {
+      col.appendChild(approvalsPanel());
+      col.appendChild(rankingPanel());
+      col.appendChild(teamsPanel());
+      return col;
+    }
     col.appendChild(tradesPanel());
     col.appendChild(changeCardsPanel());
     col.appendChild(exercisesPanel());
@@ -546,12 +704,24 @@
       line.appendChild(el('div.badge', { style: `background:${t.color.hex};width:28px;height:28px;font-size:14px`, text: String(t.teamNumber) }));
       const info = el('div', {}, [el('b', { text: t.stableName + (t.managerName ? ` · 👤 ${t.managerName}` : '') }), el('div.mini', { text: `${money(t.cash)} kontant · total ${money(t.totalValue)} · H${t.horseLevel}/J${t.jockeyLevel}${t.derbyLicense ? ' · 🎫' : ''}` })]);
       line.appendChild(info);
+      // v3.15: fanget-radar — 🔒 venter på godkendelse · ⚠️ ingen indtjening længe
+      const ht = (S.hostTeams || []).find((x) => x.id === t.id);
+      if ((S.pendingApprovals || []).some((p) => p.teamId === t.id)) {
+        line.appendChild(el('span', { text: '🔒', title: 'Venter på godkendelse' }));
+      } else if (S.tasksUnlocked && ht) {
+        const mins = ht.lastTxAt ? Math.floor((Date.now() - ht.lastTxAt) / 60000) : null;
+        if (mins === null || mins >= 10) line.appendChild(el('span', { text: '⚠️', title: mins === null ? 'Endnu ingen indtjening' : `Ingen indtjening i ${mins} min` }));
+      }
       line.appendChild(t.ready ? el('span.chip.turf', { text: 'Klar' }) : el('span.chip', { text: t.joined ? '—' : 'Ledig' }));
-      const edit = el('button.btn.sm.ghost', { text: '✎' }); edit.addEventListener('click', () => editTeam(t)); line.appendChild(edit);
+      const edit = el('button.btn.sm.ghost', { text: '✎' }); edit.addEventListener('click', (e) => { e.stopPropagation(); editTeam(t); }); line.appendChild(edit);
       // v3.11: skjul stald — fx hvis der kom færre deltagere end oprettede stalde
       const hide = el('button.btn.sm.ghost', { text: '⏸', title: 'Skjul stald (deltager ikke)' });
-      hide.addEventListener('click', () => { if (confirm(`Skjul ${t.stableName}? Stalden udgår af løb, odds, auktion og stillinger — den kan vises igen her.`)) TG.emit('host:benchTeam', { teamId: t.id }).then(check); });
+      hide.addEventListener('click', (e) => { e.stopPropagation(); if (confirm(`Skjul ${t.stableName}? Stalden udgår af løb, odds, auktion og stillinger — den kan vises igen her.`)) TG.emit('host:benchTeam', { teamId: t.id }).then(check); });
       line.appendChild(hide);
+      // v3.15: hele linjen åbner staldkortet
+      line.style.cursor = 'pointer';
+      line.title = 'Åbn staldkortet';
+      line.addEventListener('click', () => { window.__openTeamId = t.id; render(); });
       c.appendChild(line);
     });
     // v3.11: skjulte stalde — kan vises igen
