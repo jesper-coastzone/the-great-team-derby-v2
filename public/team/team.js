@@ -1377,19 +1377,22 @@
     card.appendChild(el('div.stat.big', {}, [el('div.k', { text: 'Position' }), el('div.v', { text: me.race.position + ' / ' + race.trackLength })]));
     // v3.8: STOR terning — seneste slag skal kunne ses på afstand af hele stalden
     const dice = el('div.dice', { style: 'margin:12px 0;display:flex;align-items:center;justify-content:center;gap:18px' }); if (me.race.lastRoll) { dice.appendChild(TG.assetImg('terning', { style: 'width:110px;height:110px' })); dice.appendChild(el('span', { style: 'font-size:84px;font-weight:800;line-height:1;font-family:var(--font-num,inherit)', text: String(me.race.lastRoll) })); } else { dice.textContent = '—'; } card.appendChild(dice);
-    card.appendChild(el('p.muted', { text: `${TX('Slag brugt', 'Rolls used')}: ${used}/${allowed} · ${TX('terning', 'dice')} ${me.dice.min}–${me.dice.max}` }));
+    card.appendChild(el('p.muted', { text: race.finishMode
+      ? `${TX('Slag brugt', 'Rolls used')}: ${used} · ${TX('terning', 'dice')} ${me.dice.min}–${me.dice.max} · ${TX('først forbi felt', 'first past space')} ${race.trackGoal || 25} ${TX('vinder', 'wins')}`
+      : `${TX('Slag brugt', 'Rolls used')}: ${used}/${allowed} · ${TX('terning', 'dice')} ${me.dice.min}–${me.dice.max}` }));
     // v3.10: INTERVAL-RUL — alle stalde slår slag N i samme vindue; glemte slag auto-slås
     const rr = race.rollRound || 0;
     const canRoll = race.rollingOpen && used < allowed && used < rr;
     if (race.rollingOpen && rr) {
       const row = el('div.chip', { style: 'font-size:15px;padding:7px 14px;display:inline-flex;gap:6px;align-items:center' });
-      row.appendChild(el('span', { text: TX(`Slag-runde ${rr} af ${race.rollsPerTeam}`, `Roll round ${rr} of ${race.rollsPerTeam}`) }));
+      row.appendChild(el('span', { text: race.finishMode ? TX(`Slag-runde ${rr}`, `Roll round ${rr}`) : TX(`Slag-runde ${rr} af ${race.rollsPerTeam}`, `Roll round ${rr} of ${race.rollsPerTeam}`) })); // v3.17: intet fast antal runder
       if (race.rollRoundEndsAt) { row.appendChild(el('span', { text: TX(' · lukker om ', ' · closes in ') })); row.appendChild(el('span', { 'data-countdown': String(race.rollRoundEndsAt), style: 'font-weight:800' })); }
       card.appendChild(row);
     }
     if (canRoll) card.appendChild(el('div.chip.gold', { style: 'font-size:16px;padding:8px 16px;margin-top:6px', text: TX(`🎲 Slå jeres ${used + 1}. slag nu!`, `🎲 Roll your roll #${used + 1} now!`) }));
     const b = el('button.btn.gold.xl', { disabled: canRoll ? null : 'true', style: 'margin-top:14px' });
     if (canRoll) b.textContent = TX('SLÅ TERNING', 'ROLL THE DICE');
+    else if (race.finishMode && race.finishedRound != null) b.textContent = TX('Målrunden er spillet — vinderen kåres!', 'The final round is complete — the winner is decided!');
     else if (used >= allowed) b.textContent = TX('Alle slag brugt', 'All rolls used');
     else if (race.rollingOpen && rr && used >= rr) { b.appendChild(el('span', { text: TX('✓ Slået — næste runde om ', '✓ Rolled — next round in ') })); if (race.rollRoundEndsAt) b.appendChild(el('span', { 'data-countdown': String(race.rollRoundEndsAt) })); }
     else b.textContent = TX('Vent…', 'Wait…');
