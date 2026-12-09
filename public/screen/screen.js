@@ -123,7 +123,7 @@
         ['🎫', TX('Odds-tavlen', 'The odds board'), TX('Sæt ét væddemål pr. stald på den hest, I tror vinder — også jeres egen. Rammer I rigtigt, får I indsats × odds.', 'Place one bet per stable on the horse you think will win — including your own. Guess right and you get stake × odds.')],
       ], TX('Paddocken åbner på næste slide — 3 minutter, så gælder det!', 'The Paddock opens on the next slide — 3 minutes, then it counts!'))
       case 'race-intro': return explainCards(TX('Løbet — sådan virker det', 'The Race — how it works'), TX('Nyt element · følg med her', 'New element · follow along here'), [
-        ['🎲', TX('5 spurter — i fælles slag-runder', '5 sprints — in shared roll rounds'), TX('Alle stalde slår deres slag i samme tidsvindue — når vinduet lukker, slås glemte slag automatisk. Jockey og pep-talk løfter BUNDEN, hest og gulerødder løfter TOPPEN.', 'All stables roll in the same time window — when it closes, missed rolls are rolled automatically. The jockey and pep talk lift the BOTTOM, carrots lift the TOP.')],
+        ['🎲', TX('Først i mål — i fælles slag-runder', 'First home — in shared roll rounds'), TX('Alle stalde slår i samme tidsvindue, runde efter runde, til mindst én stald er FORBI felt 25. Målrunden spilles færdig — stalden længst fremme vinder. Jockey og pep-talk løfter BUNDEN, hest og gulerødder løfter TOPPEN.', 'All stables roll in the same time window, round after round, until at least one stable is PAST space 25. The final round is completed — the stable furthest ahead wins. The jockey and pep talk lift the BOTTOM, carrots lift the TOP.')],
         ['⚡', TX('Alt kan ske', 'Anything can happen'), TX('Dyrlægetjek, vind og publikum rammer tilfældigt — og heste langt bagud får en opløbsfight-bonus.', 'Vet checks, wind and the crowd strike at random — and horses far behind get a home-stretch bonus.')],
         ['🏁', TX('Målstregen', 'The finish line'), TX('Længst fremme vinder: dagens 1. præmie og flest løbspoint. Væddemål udbetales lige efter løbet.', "Furthest ahead wins: the day's 1st prize and the most Race Points. Bets pay out right after the race.")],
       ], TX('Gør jer klar — hestene føres til start!', 'Get ready — the horses are being led to the start!'))
@@ -681,7 +681,7 @@
       lane.appendChild(el('div.tag', { text: laneLabel(t), style: (nTeams > 7 ? 'font-size:1.4vh;' : '') + (xmas ? 'color:#032F4A;text-shadow:none' : '') || null }));
       const dots = el('div.dots');
       const prog = (race.progress || {})[t.id] || { used: 0, allowed: race.rollsPerTeam };
-      for (let i = 0; i < prog.allowed; i++) dots.appendChild(el('i'));
+      if (!race.finishMode) for (let i = 0; i < prog.allowed; i++) dots.appendChild(el('i')); // v3.17: intet fast antal slag — ingen prikker
       lane.appendChild(dots);
       lane.appendChild(el('div.finish'));
       lane.appendChild(el('div.roll-bubble', { style: `font-size:${Math.max(1.8, laneH * 0.55).toFixed(2)}vh` })); // v3.10: større slag-tal
@@ -727,7 +727,9 @@
       // v3.10: interval-rul — vis slag-runde + vindues-nedtælling
       if (race.rollingOpen && race.rollRound) {
         chip.innerHTML = '';
-        chip.appendChild(el('span', { text: `🎲 ${TX('Slag-runde', 'Roll round')} ${race.rollRound}/${race.rollsPerTeam}` }));
+        chip.appendChild(el('span', { text: race.finishMode
+          ? (race.finishedRound != null ? `🏁 ${TX('Målrunden er spillet!', 'The final round is complete!')}` : `🎲 ${TX('Slag-runde', 'Roll round')} ${race.rollRound} · ${TX('først forbi felt', 'first past space')} ${race.trackGoal || 25}`)
+          : `🎲 ${TX('Slag-runde', 'Roll round')} ${race.rollRound}/${race.rollsPerTeam}` })); // v3.17
         if (race.rollRoundEndsAt) { chip.appendChild(el('span', { text: ' · ' })); chip.appendChild(el('span', { 'data-endsat': String(race.rollRoundEndsAt), text: TG.countdown(race.rollRoundEndsAt) })); }
       } else {
         chip.textContent = race.status === 'finished' ? TX('Afsluttet', 'Finished') : TX('Afventer start', 'Awaiting start');
@@ -743,7 +745,7 @@
         const last = t.race && t.race.lastRoll ? '+' + t.race.lastRoll : '—';
         const box = el('div', { style: `background:#fff;border:2px solid ${teamColor(t.id)};border-radius:.8vw;padding:.7vw 1vw` });
         box.appendChild(el('div', { style: 'font-weight:800;font-size:1.25vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis', text: laneLabel(t) }));
-        box.appendChild(el('div', { style: 'font-size:1.05vw;color:var(--text-dim)', text: TX('Slag ', 'Rolls ') + prog.used + '/' + prog.allowed + ' · ' + TX('felt ', 'space ') + pos + ' · ' + TX('seneste ', 'last ') + last }));
+        box.appendChild(el('div', { style: 'font-size:1.05vw;color:var(--text-dim)', text: TX('Slag ', 'Rolls ') + prog.used + (race.finishMode ? '' : '/' + prog.allowed) + ' · ' + TX('felt ', 'space ') + pos + ' · ' + TX('seneste ', 'last ') + last }));
         pg.appendChild(box);
       });
     }
