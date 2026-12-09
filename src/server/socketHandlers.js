@@ -319,6 +319,24 @@ function register(io) {
     socket.on('host:benchTeam', (p, cb) => hostMut((g) => gs.benchTeam(g, p.teamId), cb));
     socket.on('host:unbenchTeam', (p, cb) => hostMut((g) => gs.unbenchTeam(g, p.teamId), cb));
 
+    // v3.15: KL-staldkortet — giv/fratag DD, nulstil cooldown, afbryd dyst (red et fanget hold)
+    socket.on('host:addMoney', (p, cb) => hostMut((g) => {
+      const t = gs.getTeam(g, p.teamId); if (!t) return { ok: false, error: 'Ukendt hold.' };
+      const amt = Math.max(-10000, Math.min(10000, Math.round(Number(p.amount) || 0)));
+      if (!amt) return { ok: false, error: 'Angiv et beløb.' };
+      econ.addTransaction(g, t, amt, 'host', String(p.reason || 'Justering fra løbsledelsen').slice(0, 60));
+      gs.logEvent(g, `Løbsledelsen ${amt > 0 ? 'gav' : 'fratog'} ${t.stableName} ${Math.abs(amt)} DD${p.reason ? ` (${p.reason})` : ''}.`);
+      return { ok: true };
+    }, cb));
+    socket.on('host:clearCooldown', (p, cb) => hostMut((g) => {
+      const t = gs.getTeam(g, p.teamId); if (!t) return { ok: false, error: 'Ukendt hold.' };
+      if (!t.cooldowns || !(t.cooldowns[p.taskId] > Date.now())) return { ok: false, error: 'Ingen aktiv cooldown.' };
+      delete t.cooldowns[p.taskId];
+      gs.logEvent(g, `Løbsledelsen nulstillede ventetiden (${p.taskId}) for ${t.stableName}.`);
+      return { ok: true };
+    }, cb));
+    socket.on('host:cancelDuel', (p, cb) => hostMut((g) => tasks.hostCancelDuel(g, p.duelId), cb));
+
     socket.on('host:cancelTrade', (p, cb) => hostMut((g) => trades.hostCancelTrade(g, p.tradeId), cb));
 
     // ---------- HOST: debug/test ----------
