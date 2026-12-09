@@ -350,8 +350,10 @@ function register(io) {
     socket.on('host:simulateRace', (_, cb) => hostMut((g) => {
       const race = gs.currentRace(g); if (!race) return { ok: false, error: 'Intet løb.' };
       races.setRolling(g, true);
-      let guard = 200;
-      while (!races.allRolled(g) && guard-- > 0) g.teams.forEach((t) => { if (race.rolls[t.id].length < race.allowed[t.id]) races.rollForTeam(g, t, { ignoreTurn: true }); });
+      // v3.17: spring slag-runde for slag-runde — advanceRollRound auto-slår alle og
+      // stopper selv efter målrunden ("først i mål") eller efter sidste slag (warm-up)
+      let guard = 60;
+      while (!races.allRolled(g) && guard-- > 0) races.advanceRollRound(g, { force: true });
       races.finishRace(g);
       return { ok: true };
     }, cb));
