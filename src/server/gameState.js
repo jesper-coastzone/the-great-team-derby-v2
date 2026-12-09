@@ -135,6 +135,7 @@ function createGame(settings = {}) {
     currentRound: 0,
     screenMessageOverride: null,
     tabletModeOverride: null,
+    podiumReveal: 0, // v3.18: Vindercirklens klik-kåring — 0=skjult, 1=3. plads, 2=+2. plads, 3=+vinderen
 
     teams: [],
     benchedTeams: [], // v3.11: skjulte stalde (overtallige teams) — kan vises igen fra host-konsollen
@@ -443,6 +444,7 @@ function buildStateFor(game, role, teamId) {
     disabled: game.disabled || { exercises: [], moneyTasks: [] },
     // Pre-season-gennemgang: hvilket punkt fremhæver hosten lige nu? (v2.14)
     preseasonFocus: game.preseasonFocus || null,
+    podiumReveal: game.podiumReveal || 0, // v3.18
     // Løbsdagsøkonomi (v2.16): odds-tavle + præmietavle i Paddocken
     paddockOdds: game.paddockOdds || null,
     nextRacePrizes: (game.currentPhase === 'paddock' || game.currentPhase === 'race' || game.currentPhase === 'final-race')
