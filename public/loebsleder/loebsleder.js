@@ -71,11 +71,10 @@
     clear(root);
     const head = el('div.rd-head');
     head.appendChild(el('div', {}, [el('div.eyebrow', { text: 'Løbsleder · stationer' }), el('h1', { text: ui.station ? stName(ui.station) : 'Vælg station' })]));
-    // v3.8: samlet runde-nedtælling — altid synlig, også udenfor ved stationerne
-    if (OV.roundTimer && OV.roundTimer.endsAt) {
-      const left = Math.max(0, Math.ceil((OV.roundTimer.endsAt - Date.now()) / 1000));
-      head.appendChild(el('span#roundCd', { style: 'background:var(--navy,#032F4A);color:#fff;font-weight:800;font-size:22px;border-radius:999px;padding:8px 18px;font-variant-numeric:tabular-nums', text: '⏱ ' + fmtCd(left) }));
-    }
+    // v3.8/v3.19 (Betina): runde-nedtællingen er ALTID synlig — også før timeren er startet
+    const rtEnds = OV.roundTimer && OV.roundTimer.endsAt;
+    const left = rtEnds ? Math.max(0, Math.ceil((rtEnds - Date.now()) / 1000)) : null;
+    head.appendChild(el('span#roundCd', { style: 'background:var(--navy,#032F4A);color:#fff;font-weight:800;font-size:22px;border-radius:999px;padding:8px 18px;font-variant-numeric:tabular-nums', text: left == null ? '⏱ ikke startet' : '⏱ ' + fmtCd(left) }));
     const leave = el('button.btn.sm.ghost', { text: ui.station ? '← Stationer' : 'Forlad' });
     leave.addEventListener('click', () => {
       if (ui.station) { ui.station = null; render(); return; }
