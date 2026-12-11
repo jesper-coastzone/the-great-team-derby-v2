@@ -39,10 +39,12 @@
   .dist-row { position: relative; height: 2.4vh; margin-bottom: .2vh; }
   .dist-row span { position: absolute; transform: translateX(-50%); font-size: 1.5vh; color: var(--text-faint); font-weight: 700; font-family: var(--font-num); }
   @keyframes snowfall { to { transform: translateY(112vh) rotate(300deg); } }
-  .lane { position: relative; height: 6.2vh; background: repeating-linear-gradient(90deg, #2E7D4F 0 5vw, #27653f 5vw 10vw); border-radius: 10px; border: 2px solid #17402c; overflow: hidden; box-shadow: inset 0 .8vh 1.6vh rgba(0,0,0,.25), inset 0 -.4vh 1vh rgba(255,255,255,.05); }
+  .lane { position: relative; height: 6.2vh; background: #2A7249; border-radius: 10px; border: 2px solid #17402c; overflow: hidden; box-shadow: inset 0 .8vh 1.6vh rgba(0,0,0,.25), inset 0 -.4vh 1vh rgba(255,255,255,.05); }
+  .lane .course { position: absolute; top: 0; bottom: 0; right: 0; }
+  .lane .course .startline { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: repeating-linear-gradient(180deg, #fff 0 6px, rgba(255,255,255,.35) 6px 12px); z-index: 1; }
   .lane .marker { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.13); }
-  .lane .finish { position: absolute; right: 3%; top: 0; bottom: 0; width: 6px; background-image: repeating-linear-gradient(180deg,#fff 0 8px,#111 8px 16px); }
-  .goal-portal { position: absolute; right: 3%; top: 0; bottom: 0; width: 0; z-index: 5; }
+  .lane .finish { position: absolute; right: 0; top: 0; bottom: 0; width: 6px; background-image: repeating-linear-gradient(180deg,#fff 0 8px,#111 8px 16px); }
+  .goal-portal { position: absolute; right: 0; top: 0; bottom: 0; width: 0; z-index: 5; }
   .goal-portal .beam { position: absolute; left: -1px; top: 0; bottom: 0; width: 3px; background: rgba(233,220,200,.35); }
   .goal-portal .sign { position: absolute; top: -3.2vh; left: 50%; transform: translateX(-50%); background: #032F4A; color: #E9DCC8; font-family: var(--font-display); font-weight: 900; font-size: 1.8vh; letter-spacing: 4px; padding: .35vh 1.1vw; border-radius: 8px; border: 2px solid var(--gold); white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
   .lane .horse { position: absolute; top: 50%; transform: translateY(-50%); left: 1%; width: 4vh; height: 4vh; transition: left .9s cubic-bezier(.25,.8,.35,1); }
@@ -51,7 +53,7 @@
   @keyframes gallop { 0%,100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-.6vh) rotate(-3deg); } }
   .lane .roll-bubble { position: absolute; top: 50%; transform: translate(-110%,-50%); background: var(--gold); color: #1c1c1c; font-family: var(--font-num); font-weight: 800; font-size: 1.6vh; border-radius: 999px; padding: .2vh .7vh; opacity: 0; transition: opacity .3s, left .9s cubic-bezier(.25,.8,.35,1); white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.35); z-index: 3; }
   .lane .roll-bubble.show { opacity: 1; }
-  .lane .tag { position: absolute; left: .6vw; top: .4vh; color: #fff; font-weight: 800; font-size: 1vw; text-shadow: 0 1px 2px rgba(0,0,0,.4); z-index: 2; }
+  .lane .tag { position: absolute; left: .6vw; top: .4vh; color: #fff; font-weight: 800; font-size: 1vw; text-shadow: 0 1px 2px rgba(0,0,0,.4); z-index: 2; max-width: 9.2vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .lane .dots { position: absolute; left: .6vw; bottom: .5vh; display: flex; gap: .3vw; z-index: 2; }
   .lane .dots i { width: .55vw; height: .55vw; border-radius: 50%; background: rgba(255,255,255,.35); }
   .lane .dots i.used { background: var(--gold); }
