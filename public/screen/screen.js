@@ -46,20 +46,23 @@
     fitContent(content); // v3.14: skaler indhold der ikke kan være på skærmen
   }
 
-  // v3.14: auto-fit — slides med meget indhold (mange stalde, lange tekster) skaleres
-  // ned, så ALT altid er med på skærmen/TV'et (Betina 9/12: manglende tekst og teams).
+  // v3.14/v3.19: auto-fit — slides med meget indhold skaleres ned, så ALT altid er med.
+  // v3.19 (Betina): målingen sker nu med indholdet TOP-justeret. Før blev der målt
+  // centreret, så overløb opad ikke taltes med — derfor blev slides stadig klippet.
+  function fitSize(c) {
+    try {
+      c.style.transform = '';
+      c.style.transformOrigin = 'top center';
+      c.style.justifyContent = 'flex-start';
+      const s = Math.min(1, c.clientHeight / c.scrollHeight, c.clientWidth / c.scrollWidth);
+      if (s < 0.995) c.style.transform = `scale(${s.toFixed(3)})`;
+      else c.style.justifyContent = '';
+    } catch (e) { /* ignore */ }
+  }
   function fitContent(content) {
-    const fit = () => {
-      try {
-        content.style.transform = '';
-        content.style.transformOrigin = 'top center';
-        const s = Math.min(1, content.clientHeight / content.scrollHeight, content.clientWidth / content.scrollWidth);
-        if (s < 0.995) content.style.transform = `scale(${s.toFixed(3)})`;
-      } catch (e) { /* ignore */ }
-    };
-    requestAnimationFrame(fit);
-    setTimeout(fit, 450); // igen når fonte/billeder er landet
-    if (!window.__fitResize) { window.__fitResize = true; window.addEventListener('resize', () => { const c = document.querySelector('.content'); if (c) { const ev = () => { c.style.transform = ''; const s = Math.min(1, c.clientHeight / c.scrollHeight, c.clientWidth / c.scrollWidth); if (s < 0.995) { c.style.transformOrigin = 'top center'; c.style.transform = `scale(${s.toFixed(3)})`; } }; requestAnimationFrame(ev); } }); }
+    requestAnimationFrame(() => fitSize(content));
+    setTimeout(() => fitSize(content), 450); // igen når fonte/billeder er landet
+    if (!window.__fitResize) { window.__fitResize = true; window.addEventListener('resize', () => { const c = document.querySelector('.content'); if (c) requestAnimationFrame(() => fitSize(c)); }); }
   }
 
   // ---- Forandringskort på storskærmen ----
@@ -166,7 +169,9 @@
     c.appendChild(el('p.lead', { text: TX('Samarbejde, strategi og forandringsparathed. Træn, invester og vind løbspoint — også når planen vælter.', 'Teamwork, strategy and adaptability. Train, invest and win Race Points — even when the plan falls apart.') }));
     row.appendChild(c);
     // v3.1: staldparade — hver stald med egen farve og eget nummer (før: statisk grafik)
-    const parade = el('div', { style: 'width:34vw;display:grid;grid-template-columns:repeat(2,1fr);gap:1.2vw;align-content:center' });
+    // v3.19: ved mange stalde → 3 kolonner, så paraden ikke vokser ud af skærmen
+    const cols = S.teams.length > 8 ? 3 : 2;
+    const parade = el('div', { style: `width:${cols === 3 ? 40 : 34}vw;display:grid;grid-template-columns:repeat(${cols},1fr);gap:1vw;align-content:center` });
     S.teams.forEach((t) => {
       const box = el('div', { style: `background:#fff;border:2px solid ${t.color.hex};border-radius:1vw;padding:1.2vw;text-align:center;box-shadow:0 4px 14px rgba(2,30,48,.12)` });
       box.appendChild(el('div', { style: `width:3.4vw;height:3.4vw;line-height:3.4vw;border-radius:50%;background:${t.color.hex};color:#fff;font-weight:800;font-size:1.7vw;margin:0 auto .5vw;font-family:var(--font-num,inherit)`, text: String(t.teamNumber) }));
@@ -673,9 +678,11 @@
       return c;
     }
     const marks = [5, 10, 15, 20]; // 25 = målstregen
+    const L = race.trackLength || 25;
+    const TAGW = 10; // vw — navnezone før startstregen (v3.19: hesten starter EFTER staldnavnet)
     const trackWrap = el('div.track-wrap');
-    const dist = el('div.dist-row');
-    marks.forEach((m) => dist.appendChild(el('span', { style: `left:${pctFor(m, race.trackLength)}%`, text: String(m) })));
+    const dist = el('div.dist-row', { style: `margin-left:${TAGW}vw` });
+    marks.forEach((m) => dist.appendChild(el('span', { style: `left:${cellPct(m, L)}%`, text: String(m) })));
     trackWrap.appendChild(dist);
     const track = el('div.track', { style: S.teams.length > 7 ? 'gap:.35vh' : null });
     // v3.8: banehøjden skalerer med antal stalde, så ALLE baner altid er på skærmen
@@ -685,23 +692,29 @@
     const horseH = Math.min(4, laneH * 0.68);
     const xmas = S.theme === 'jul'; // v3.9: vinterbane + nissehuer
     S.teams.forEach((t) => {
-      const laneStyle = `height:${laneH.toFixed(2)}vh` + (xmas ? ';background:repeating-linear-gradient(90deg,#EDF4F9 0 5vw,#DEEAF2 5vw 10vw);border-color:#AFC9D9' : '');
+      const laneStyle = `height:${laneH.toFixed(2)}vh` + (xmas ? ';background:#E7F0F7;border-color:#AFC9D9' : '');
       const lane = el('div.lane', { 'data-lane': t.id, style: laneStyle });
-      marks.forEach((m) => lane.appendChild(el('div.marker', { style: `left:${pctFor(m, race.trackLength)}%` + (xmas ? ';background:rgba(3,47,74,.14)' : '') })));
       lane.appendChild(el('div.tag', { text: laneLabel(t), style: (nTeams > 7 ? 'font-size:1.4vh;' : '') + (xmas ? 'color:#032F4A;text-shadow:none' : '') || null }));
       const dots = el('div.dots');
       const prog = (race.progress || {})[t.id] || { used: 0, allowed: race.rollsPerTeam };
       if (!race.finishMode) for (let i = 0; i < prog.allowed; i++) dots.appendChild(el('i')); // v3.17: intet fast antal slag — ingen prikker
       lane.appendChild(dots);
-      lane.appendChild(el('div.finish'));
-      lane.appendChild(el('div.roll-bubble', { style: `font-size:${Math.max(1.8, laneH * 0.55).toFixed(2)}vh` })); // v3.10: større slag-tal
-      lane.appendChild(el('span.overdist', { style: `position:absolute;right:.5vw;top:50%;transform:translateY(-50%);font-weight:800;z-index:4;display:none;font-size:${Math.max(1.8, laneH * 0.5).toFixed(2)}vh;color:${xmas ? '#032F4A' : '#fff'};text-shadow:0 1px 3px rgba(0,0,0,.35)` })); // v3.10: position forbi mål
-      const horse = el('div.horse', { style: `width:${horseH.toFixed(2)}vh;height:${horseH.toFixed(2)}vh` });
+      // v3.19 (Betina): banen er 25 diskrete felter med startstreg — og begynder først
+      // efter navnezonen, så hesten aldrig står oven i staldnavnet ved start.
+      const cellLine = xmas ? 'rgba(3,47,74,.16)' : 'rgba(255,255,255,.22)';
+      const course = el('div.course', { style: `left:${TAGW}vw;background-image:linear-gradient(90deg,${cellLine} 0 2px,transparent 2px);background-size:${(100 / L).toFixed(4)}% 100%` });
+      course.appendChild(el('div.startline'));
+      marks.forEach((m) => course.appendChild(el('div.marker', { style: `left:${cellPct(m, L)}%` + (xmas ? ';background:rgba(3,47,74,.14)' : '') })));
+      course.appendChild(el('div.finish'));
+      course.appendChild(el('div.roll-bubble', { style: `font-size:${Math.max(1.8, laneH * 0.55).toFixed(2)}vh` })); // v3.10: større slag-tal
+      course.appendChild(el('span.overdist', { style: `position:absolute;right:.5vw;top:50%;transform:translateY(-50%);font-weight:800;z-index:4;display:none;font-size:${Math.max(1.8, laneH * 0.5).toFixed(2)}vh;color:${xmas ? '#032F4A' : '#fff'};text-shadow:0 1px 3px rgba(0,0,0,.35)` })); // v3.10: position forbi mål
+      const horse = el('div.horse', { style: `width:${horseH.toFixed(2)}vh;height:${horseH.toFixed(2)}vh;margin-left:-${(horseH / 2).toFixed(2)}vh` });
       const sil = TG.tintedAsset('hest-markoer-silhuet', t.color.hex, { style: 'width:100%;height:100%' });
       sil.classList.add('silhouette');
       horse.appendChild(sil);
       if (xmas) horse.appendChild(el('span', { html: SANTA_HAT })); // nissehue på jockeyen
-      lane.appendChild(horse);
+      course.appendChild(horse);
+      lane.appendChild(course);
       track.appendChild(lane);
     });
     trackWrap.appendChild(track);
@@ -722,10 +735,14 @@
     return t.stableName + fav + turn;
   }
 
+  // v3.19: positioner i procent AF BANEN (navnezonen ligger udenfor banen).
+  // Hvert felt er 100/L % bredt — cellPct giver MIDTEN af felt m (= under tallet).
+  function cellPct(pos, trackLength) { return ((pos - 0.5) / (trackLength || 25)) * 100; }
   function pctFor(pos, trackLength) {
-    // I mål: hesten krydser målstregen (stregen står ved 97% af banen)
-    if (pos >= trackLength) return 97;
-    return Math.min(93, (pos / trackLength) * 92) + 1;
+    const L = trackLength || 25;
+    if (pos <= 0) return 1.2;            // i startboksen — lige efter startstregen
+    if (pos >= L) return cellPct(L, L);  // i mål: sidste felt, op ad målstregen
+    return cellPct(pos, L);
   }
 
   function updateRace() {
@@ -902,6 +919,24 @@
     return c;
   }
 
+  // v3.19: fælles podie — Vindercirklen OG afsløringen bruger samme opstilling (Betina)
+  function podiumEl(rank, pr, hs, w) {
+    const podium = el('div', { style: 'display:flex;align-items:flex-end;gap:1.6vw;justify-content:center;margin-top:2vh' });
+    // klassisk podie-opstilling: 2 · 1 · 3
+    [[1, 2, '🥈', hs[0]], [0, 3, '🥇', hs[1]], [2, 1, '🥉', hs[2]]].forEach(([idx, step, medal, h]) => {
+      const revealed = pr >= step;
+      const r = rank[idx];
+      const box = el('div', { style: `width:${w};display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:.6vh` });
+      box.appendChild(el('div', { style: 'font-size:2.6vw', text: medal }));
+      box.appendChild(el('div', { style: `font-family:var(--font-display);font-weight:800;font-size:${revealed ? '1.8vw' : '2.6vw'};color:var(--navy);min-height:2.6vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:${w}`, text: revealed && r ? r.stableName : '?' }));
+      if (revealed && r) box.appendChild(el('div.mini', { style: 'font-size:1.2vw', text: (r.racePoints || 0) + TX(' løbspoint', ' Race Points') }));
+      const col = el('div', { style: `width:100%;height:${h}vh;background:${revealed && r ? r.color.hex : 'var(--line)'};border-radius:.8vw .8vw 0 0;display:flex;align-items:flex-start;justify-content:center;padding-top:.8vh;color:#fff;font-weight:800;font-size:2.2vw;font-family:var(--font-num,inherit);transition:background .6s`, text: String(idx + 1) });
+      box.appendChild(col);
+      podium.appendChild(box);
+    });
+    return podium;
+  }
+
   // ---- Vindercirklen (v3.3): ceremoni-slide FØR vinderen afsløres — røber ingen placeringer ----
   function winnersCircle() {
     // v3.18 (Betina): pokal-teksten udgik — siden ER podiet. Hosten afslører
@@ -914,20 +949,7 @@
     c.appendChild(pk);
     const pr = S.podiumReveal || 0;
     const rank = S.ranking || [];
-    const podium = el('div', { style: 'display:flex;align-items:flex-end;gap:1.6vw;justify-content:center;margin-top:2vh' });
-    // klassisk podie-opstilling: 2 · 1 · 3
-    [[1, 2, '🥈', 18], [0, 3, '🥇', 23], [2, 1, '🥉', 15]].forEach(([idx, step, medal, h]) => {
-      const revealed = pr >= step;
-      const r = rank[idx];
-      const box = el('div', { style: `width:16vw;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:.6vh` });
-      box.appendChild(el('div', { style: 'font-size:2.6vw', text: medal }));
-      box.appendChild(el('div', { style: `font-family:var(--font-display);font-weight:800;font-size:${revealed ? '1.8vw' : '2.6vw'};color:var(--navy);min-height:2.6vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:16vw`, text: revealed && r ? r.stableName : '?' }));
-      if (revealed && r) box.appendChild(el('div.mini', { style: 'font-size:1.2vw', text: (r.racePoints || 0) + TX(' løbspoint', ' Race Points') }));
-      const col = el('div', { style: `width:100%;height:${h}vh;background:${revealed && r ? r.color.hex : 'var(--line)'};border-radius:.8vw .8vw 0 0;display:flex;align-items:flex-start;justify-content:center;padding-top:.8vh;color:#fff;font-weight:800;font-size:2.2vw;font-family:var(--font-num,inherit);transition:background .6s`, text: String(idx + 1) });
-      box.appendChild(col);
-      podium.appendChild(box);
-    });
-    c.appendChild(podium);
+    c.appendChild(podiumEl(rank, pr, [18, 23, 15], '16vw'));
     if (pr >= 3 && window.__podiumConfetti !== S.code) { window.__podiumConfetti = S.code; setTimeout(confetti, 300); }
     return c;
   }
@@ -945,15 +967,8 @@
     c.appendChild(el('div.eyebrow', { text: TX(`Vinderen af ${DERBY()}`, `The winner of ${DERBY()}`) }));
     c.appendChild(el('h1', { text: winner.stableName, style: 'font-size:6vw' }));
     c.appendChild(el('div.big-num', { text: (winner.racePoints || 0) + TX(' løbspoint', ' Race Points'), style: 'margin:1vh 0;font-size:6vw' }));
-    // v3.18 (Betina): podie med 1-2-3 øverst — resten i liste fra nr. 4
-    const top3 = (S.ranking || []).slice(0, 3);
-    const pod = el('div', { style: 'display:flex;gap:1.2vw;justify-content:center;margin:1.2vh auto 0' });
-    top3.forEach((r, i) => pod.appendChild(el('div', { style: `background:#fff;border:3px solid ${r.color ? r.color.hex : '#999'};border-radius:1vw;padding:.8vw 1.6vw;box-shadow:var(--shadow);${i === 0 ? 'transform:scale(1.12);' : ''}` }, [
-      el('div', { style: 'font-size:2vw', text: ['🥇', '🥈', '🥉'][i] }),
-      el('div', { style: 'font-family:var(--font-display);font-weight:800;font-size:1.6vw;color:var(--navy)', text: r.stableName }),
-      el('div.mini', { style: 'font-size:1.1vw', text: (r.racePoints || 0) + ' p' }),
-    ])));
-    c.appendChild(pod);
+    // v3.19 (Betina): afsløringen bruger SAMME podie som Vindercirklen — bare lidt mindre
+    c.appendChild(podiumEl(S.ranking || [], 3, [11, 15, 9], '13vw'));
     const rest = (S.ranking || []).slice(3);
     if (rest.length) {
       const lb = el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(20vw,1fr));gap:.4vw 1.6vw;margin:1.4vh auto 0;width:min(76vw,100%);text-align:left' });
