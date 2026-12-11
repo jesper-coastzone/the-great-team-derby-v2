@@ -454,6 +454,11 @@ function register(io) {
       const g = gameOf(); if (!g) return ack(cb, { ok: false, error: 'Intet spil.' });
       ack(cb, tasks.stationOverview(g));
     });
+    // v3.19 (Betina): facitliste til host-konsollen — kun host
+    socket.on('host:solutions', (_, cb) => {
+      const g = gameOf(); if (!g || !isHost()) return ack(cb, { ok: false, error: 'Kun host.' });
+      ack(cb, tasks.buildSolutions(g));
+    });
     socket.on('station:resolve', (p, cb) => {
       const g = gameOf(); if (!g) return ack(cb, { ok: false, error: 'Intet spil.' });
       if (!g.tasksUnlocked) return ack(cb, { ok: false, error: LX(g, 'Stationerne åbner, når træningen starter.', 'Stations open when the training phase starts.') });
