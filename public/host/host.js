@@ -627,6 +627,8 @@
     // v3.15: fane-filter — Afvikling viser kun det, KL bruger under pres
     if ((window.__hostTab || 'run') === 'run') {
       col.appendChild(approvalsPanel());
+      col.appendChild(stationsPanel()); // v3.19 (Betina): godkend stationer uden løbsleder-tablet
+      col.appendChild(facitPanel());    // v3.19 (Betina): facitliste
       col.appendChild(rankingPanel());
       col.appendChild(teamsPanel());
       return col;
@@ -708,6 +710,95 @@
         box.appendChild(el('div.row', { style: 'margin-top:6px' }, [ap, rj]));
       }
       c.appendChild(box);
+    });
+    return c;
+  }
+
+  // ---------- v3.19 (Betina): stationer godkendes direkte i host-konsollen ----------
+  function refreshStations() { TG.emit('station:overview').then((r) => { if (r && r.ok) { r.__at = Date.now(); window.__stOV = r; render(); } }); }
+  function stationsPanel() {
+    const c = el('div.card.sec');
+    const head = el('div.row.between');
+    head.appendChild(el('h3', { text: '🏅 Stationer — godkend' }));
+    const tgl = el('button.btn.sm' + (window.__stOpen ? '.gold' : '.ghost'), { text: window.__stOpen ? 'Skjul' : 'Vis' });
+    tgl.addEventListener('click', () => { window.__stOpen = !window.__stOpen; if (window.__stOpen) refreshStations(); render(); });
+    head.appendChild(tgl);
+    c.appendChild(head);
+    if (!window.__stOpen) { c.appendChild(el('p.mini', { text: 'Bestået/dumpet på de frie stationer — samme funktion som løbsleder-tabletten.' })); return c; }
+    const ov = window.__stOV;
+    if (!ov) { c.appendChild(el('p.mini', { text: 'Henter…' })); return c; }
+    if (Date.now() - (ov.__at || 0) > 8000) refreshStations(); // hold cooldowns friske
+    const sel = el('div.row', { style: 'flex-wrap:wrap;gap:6px;margin:6px 0' });
+    ov.stations.forEach((s) => {
+      const active = window.__stSel === s.id;
+      const b = el('button.btn.sm' + (active ? '.gold' : '.ghost'), { text: s.name });
+      b.addEventListener('click', () => { window.__stSel = active ? null : s.id; render(); });
+      sel.appendChild(b);
+    });
+    c.appendChild(sel);
+    const sid = window.__stSel;
+    if (!sid) { c.appendChild(el('p.mini', { text: 'Vælg en station for at se staldene.' })); return c; }
+    if (!ov.tasksUnlocked) c.appendChild(el('p.mini', { text: '⏳ Stationerne er låst, til runde-timeren startes.' }));
+    ov.teams.forEach((t) => {
+      const m = (ov.matrix[t.id] || {})[sid] || {};
+      const row = el('div.row.between', { style: 'padding:5px 0;border-bottom:1px dashed var(--line);gap:8px' });
+      row.appendChild(el('span', { style: 'min-width:0' }, [
+        el('b', { text: t.teamNumber + '. ' + t.stableName }),
+        el('span.mini', { text: m.cooldownLeft ? ' · cooldown ' + Math.ceil(m.cooldownLeft / 60) + ' min' : ' · næste: ' + (m.nextReward || 0) + ' DD · ' + (m.successes || 0) + ' succeser' }),
+      ]));
+      const act = el('span', { style: 'display:flex;gap:6px;flex:none' });
+      const pass = el('button.btn.sm.turf', { text: '✓ Bestået' });
+      const fail = el('button.btn.sm.ghost', { text: 'Dumpet' });
+      if (m.cooldownLeft) { pass.disabled = true; fail.disabled = true; }
+      pass.addEventListener('click', () => { if (!confirm(t.stableName + ' — BESTÅET? (+' + (m.nextReward || 0) + ' DD)')) return; TG.emit('station:resolve', { teamId: t.id, exerciseId: sid, passed: true }).then((r) => { if (!r.ok) toast(r.error, 'err'); else toast('+' + r.payout + ' DD til ' + t.stableName, 'ok'); refreshStations(); }); });
+      fail.addEventListener('click', () => { if (!confirm(t.stableName + ' — dumpet? (cooldown starter, ingen penge)')) return; TG.emit('station:resolve', { teamId: t.id, exerciseId: sid, passed: false }).then((r) => { if (!r.ok) toast(r.error, 'err'); else toast('Cooldown startet', 'ok'); refreshStations(); }); });
+      act.appendChild(pass); act.appendChild(fail);
+      row.appendChild(act);
+      c.appendChild(row);
+    });
+    return c;
+  }
+
+  // ---------- v3.19 (Betina): facitliste — løsningerne på de auto-rettede opgaver ----------
+  function refreshFacit() { TG.emit('host:solutions').then((r) => { if (r && r.ok) { window.__facit = r; render(); } else if (r && r.error) toast(r.error, 'err'); }); }
+  function facitPanel() {
+    const c = el('div.card.sec');
+    const head = el('div.row.between');
+    head.appendChild(el('h3', { text: '📖 Facitliste' }));
+    const right = el('span', { style: 'display:flex;gap:6px' });
+    if (window.__facitOpen) { const upd = el('button.btn.sm.ghost', { text: '↻' }); upd.addEventListener('click', refreshFacit); right.appendChild(upd); }
+    const tgl = el('button.btn.sm' + (window.__facitOpen ? '.gold' : '.ghost'), { text: window.__facitOpen ? 'Skjul' : 'Vis' });
+    tgl.addEventListener('click', () => { window.__facitOpen = !window.__facitOpen; if (window.__facitOpen) refreshFacit(); render(); });
+    right.appendChild(tgl);
+    head.appendChild(right);
+    c.appendChild(head);
+    if (!window.__facitOpen) { c.appendChild(el('p.mini', { text: "Svar på Tip en 13'er, Tidslinjen, Dysten og Mind Puzzle — pr. stald. Vises aldrig på storskærmen." })); return c; }
+    const F = window.__facit;
+    if (!F) { c.appendChild(el('p.mini', { text: 'Henter…' })); return c; }
+    if ((F.duels || []).length) {
+      const box = el('div', { style: 'background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin:6px 0' });
+      box.appendChild(el('b', { text: '⚔️ Aktive dyster' }));
+      F.duels.forEach((d) => {
+        box.appendChild(el('div.mini', { style: 'font-weight:700;margin-top:4px', text: d.label }));
+        d.questions.forEach((q, i) => box.appendChild(el('div.mini', { text: (i + 1) + '. ' + q.q + ' → ' + q.answer + (q.unit ? ' ' + q.unit : '') })));
+      });
+      c.appendChild(box);
+    }
+    (F.teams || []).forEach((ft) => {
+      const d = el('details', { style: 'margin:6px 0;background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 10px' });
+      if ((window.__facitOpenTeams || {})[ft.teamId]) d.open = true;
+      d.addEventListener('toggle', () => { (window.__facitOpenTeams = window.__facitOpenTeams || {})[ft.teamId] = d.open; });
+      d.appendChild(el('summary', { style: 'cursor:pointer;font-weight:700', text: ft.teamNumber + '. ' + ft.stableName }));
+      d.appendChild(el('div.mini', { style: 'margin-top:6px;font-weight:700', text: "🎯 Tip en 13'er — sæt " + ft.tip13.setId }));
+      ft.tip13.questions.forEach((q, i) => d.appendChild(el('div.mini', { text: (i + 1) + '. ' + q.q + ' → ' + q.answer })));
+      d.appendChild(el('div.mini', { style: 'margin-top:6px;font-weight:700', text: '🕰️ Tidslinjen — holdets træk i rigtig rækkefølge' }));
+      if (ft.tidslinje) ft.tidslinje.forEach((e2, i) => d.appendChild(el('div.mini', { text: (i + 1) + '. kort nr. ' + e2.n + ' · ' + e2.year + ' — ' + e2.label })));
+      else d.appendChild(el('div.mini', { text: 'Intet aktivt træk lige nu — tryk ↻ når holdet har trukket.' }));
+      if (ft.mindpuzzle) {
+        d.appendChild(el('div.mini', { style: 'margin-top:6px;font-weight:700', text: '🧠 Mind Puzzle — niveau ' + ft.mindpuzzle.level + ' (challenge ' + ft.mindpuzzle.book + ' i hæftet)' }));
+        ft.mindpuzzle.answers.forEach((a) => d.appendChild(el('div.mini', { text: a })));
+      }
+      c.appendChild(d);
     });
     return c;
   }
