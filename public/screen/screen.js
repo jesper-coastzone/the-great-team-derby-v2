@@ -61,7 +61,13 @@
   }
   function fitContent(content) {
     requestAnimationFrame(() => fitSize(content));
-    setTimeout(() => fitSize(content), 450); // igen når fonte/billeder er landet
+    // v3.20: fonte/billeder der lander SENT (langsomt net i lokalet) gør indholdet
+    // højere EFTER målingen — derfor måles igen, når de er klar, + faste sikkerhedsnet.
+    [450, 1500, 4000].forEach((ms) => setTimeout(() => fitSize(content), ms));
+    try {
+      content.querySelectorAll('img').forEach((im) => { if (!im.complete) im.addEventListener('load', () => fitSize(content), { once: true }); });
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitSize(content));
+    } catch (e) { /* ignore */ }
     if (!window.__fitResize) { window.__fitResize = true; window.addEventListener('resize', () => { const c = document.querySelector('.content'); if (c) requestAnimationFrame(() => fitSize(c)); }); }
   }
 
@@ -965,10 +971,9 @@
     const pk = el('div.pokal'); pk.appendChild(TG.assetImg('pokal', { style: 'width:100%;height:100%' })); spot.appendChild(pk);
     c.appendChild(spot);
     c.appendChild(el('div.eyebrow', { text: TX(`Vinderen af ${DERBY()}`, `The winner of ${DERBY()}`) }));
-    c.appendChild(el('h1', { text: winner.stableName, style: 'font-size:6vw' }));
-    c.appendChild(el('div.big-num', { text: (winner.racePoints || 0) + TX(' løbspoint', ' Race Points'), style: 'margin:1vh 0;font-size:6vw' }));
-    // v3.19 (Betina): afsløringen bruger SAMME podie som Vindercirklen — bare lidt mindre
-    c.appendChild(podiumEl(S.ranking || [], 3, [11, 15, 9], '13vw'));
+    // v3.20 (Betina): vindernavn + "0 løbspoint"-teksten udgik — podiet ER afsløringen
+    // og starter lige under "Vinderen af ..."-linjen, så der er luft til det hele.
+    c.appendChild(podiumEl(S.ranking || [], 3, [14, 18, 11], '15vw'));
     const rest = (S.ranking || []).slice(3);
     if (rest.length) {
       const lb = el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(20vw,1fr));gap:.4vw 1.6vw;margin:1.4vh auto 0;width:min(76vw,100%);text-align:left' });
