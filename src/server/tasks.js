@@ -447,6 +447,42 @@ function hostCancelDuel(game, duelId) {
 // =========================================================
 //  v3.1: LØBSLEDER-TABLET — stationer godkendes på stedet
 // =========================================================
+// v3.19 (Betina): facitliste til host-konsollen — løsningerne på de auto-rettede
+// opgaver, pr. stald. Sendes KUN til hosten (host:solutions kræver host-login).
+function buildSolutions(game) {
+  const en = isEn(game);
+  const theme = game.settings && game.settings.theme;
+  const eligible = tip13Sets.filter((s) => !s.theme || s.theme === theme);
+  const byN = new Map(timelineEvents.map((e) => [e.n, e]));
+  const colorLabels = en ? mindpuzzle.COLOR_LABELS_EN : mindpuzzle.COLOR_LABELS;
+  const teams = game.teams.filter((t) => t.joined).map((t) => {
+    const ts = t.taskStatus || {};
+    const st13 = ts.tip13 || {};
+    const set = tip13Sets.find((s) => s.id === st13.currentSetId) || eligible[(st13.count || 0) % eligible.length];
+    const draw = ((ts.tidslinje || {}).currentDraw || []).slice();
+    const tidslinje = draw.length
+      ? draw.sort((a, b) => byN.get(a).year - byN.get(b).year).map((n) => ({ n, year: byN.get(n).year, label: (en && byN.get(n).labelEn) || byN.get(n).label }))
+      : null;
+    const levelDef = mpCurrentLevel(t);
+    const mp = levelDef ? {
+      level: levelDef.level, book: levelDef.book,
+      answers: levelDef.questions.map((q) => q.gate
+        ? (en ? `Red bar at letter ${q.correct}` : `Rød bom ved bogstav ${q.correct}`)
+        : (en ? `Closest to ${q.letter}: ` : `Tættest på ${q.letter}: `) + (colorLabels[q.correct] || q.correct)),
+    } : null;
+    return {
+      teamId: t.id, teamNumber: t.teamNumber, stableName: t.stableName,
+      tip13: { setId: set.id, questions: set.questions.map((q) => ({ q: (en && q.qEn) || q.q, answer: ((en && q.optionsEn) || q.options)[q.correct] })) },
+      tidslinje, mindpuzzle: mp,
+    };
+  });
+  const duels = (game.duels || []).filter((d) => d.status === 'active' && d.questions && d.questions.length).map((d) => ({
+    label: `${d.fromStable} vs. ${d.toStable}`,
+    questions: d.questions.map((q) => ({ q: q.q, answer: q.answer, unit: q.unit || '' })),
+  }));
+  return { ok: true, teams, duels };
+}
+
 function stationOverview(game) {
   const en = (game.settings && game.settings.lang) === 'en';
   const hidden = (game.disabled && game.disabled.exercises) || [];
@@ -520,6 +556,6 @@ module.exports = {
   getTip13, submitTip13, getTidslinje, submitTidslinje,
   challengeDuel, respondDuel, submitDuel, duelsForTeam,
   requestExerciseAttempt, requestTaskApproval, hostResolveApproval, setCreativeBonus, hostCancelDuel,
-  stationOverview, resolveStationAttempt,
+  stationOverview, resolveStationAttempt, buildSolutions,
   getMindPuzzle, submitMindPuzzle,
 };
