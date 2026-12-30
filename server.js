@@ -47,9 +47,17 @@ const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*' } });
 
 app.use(express.json({ limit: '5mb' }));
-app.use(express.static(PUBLIC, { redirect: false }));
+// v3.21 (F1): INGEN heuristisk browser-cache — js/css/html revalideres ved HVER load,
+// så tablets og storskærme altid kører nyeste version efter et deploy (billeder må caches let).
+app.use(express.static(PUBLIC, {
+  redirect: false,
+  setHeaders: (res, filePath) => {
+    if (/\.(js|css|html|webmanifest|json)$/i.test(filePath)) res.setHeader('Cache-Control', 'no-cache');
+    else res.setHeader('Cache-Control', 'public, max-age=3600');
+  },
+}));
 
-const page = (name) => (req, res) => res.sendFile(path.join(PUBLIC, name, 'index.html'));
+const page = (name) => (req, res) => res.sendFile(path.join(PUBLIC, name, 'index.html'), { headers: { 'Cache-Control': 'no-cache' } });
 app.get('/', (req, res) => res.sendFile(path.join(PUBLIC, 'index.html')));
 app.get('/host', page('host'));
 app.get('/screen', page('screen'));
@@ -79,6 +87,50 @@ app.get('/icon.png', (req, res) => {
   if (fs.existsSync(file)) return res.sendFile(file);
   const size = Math.max(48, Math.min(1024, Number(req.query.size) || 512));
   try { res.type('png').send(makeIcon(size)); } catch (e) { res.status(500).end(); }
+});
+
+// ---------- v3.21 (B3): foto-kåring — teams uploader billeder af hest + staldskilt ----------
+const rt = require('./src/server/realtime');
+const cfg = require('./config/gameConfig');
+const PHOTO_DIR = path.join(__dirname, 'data', 'photos');
+app.post('/api/creative-photo', (req, res) => {
+  try {
+    const { code, teamId, kind, image } = req.body || {};
+    const game = gs.getGame(String(code || '').toUpperCase());
+    if (!game) return res.status(404).json({ ok: false, error: 'Ukendt spil.' });
+    const team = gs.getTeam(game, teamId);
+    if (!team) return res.status(404).json({ ok: false, error: 'Ukendt stald.' });
+    if (!['hest', 'skilt'].includes(kind)) return res.status(400).json({ ok: false, error: 'Ukendt type.' });
+    const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(image || ''));
+    if (!m || m[1].length > 4 * 1024 * 1024) return res.status(400).json({ ok: false, error: 'Billedet kunne ikke læses (JPEG, maks ~3 MB).' });
+    fs.mkdirSync(PHOTO_DIR, { recursive: true });
+    fs.writeFileSync(path.join(PHOTO_DIR, `${game.code}-${team.id}-${kind}.jpg`), Buffer.from(m[1], 'base64'));
+    const taskId = kind === 'hest' ? 'horseStyling' : 'stableSign';
+    team.taskStatus[taskId] = Object.assign({}, team.taskStatus[taskId], { completed: true, photo: true, pending: false });
+    const ts = team.taskStatus;
+    if ((ts.horseStyling || {}).photo && (ts.stableSign || {}).photo) {
+      team.derbyLicense = true;
+      if (!team.creativeBasePaid) { // v3.21 (B3): ALLE der afleverer begge fotos får basispoint — top 3 får bonus i kåringen
+        team.creativeBasePaid = true;
+        team.racePoints = (team.racePoints || 0) + (cfg.creativeBasePoints || 2);
+        gs.logEvent(game, `${team.stableName} afleverede fotos af hest + staldskilt (+${cfg.creativeBasePoints || 2} løbspoint).`);
+      }
+    } else {
+      gs.logEvent(game, `${team.stableName} afleverede foto af ${kind === 'hest' ? 'hesten' : 'staldskiltet'}.`);
+    }
+    gs.saveGame(game);
+    rt.pushState(game);
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ ok: false, error: 'Noget gik galt ved upload.' }); }
+});
+app.get('/api/creative-photo', (req, res) => {
+  const code = String(req.query.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const teamId = String(req.query.team || '').replace(/[^A-Za-z0-9_-]/g, '');
+  const kind = req.query.kind === 'skilt' ? 'skilt' : 'hest';
+  const f = path.join(PHOTO_DIR, `${code}-${teamId}-${kind}.jpg`);
+  if (!fs.existsSync(f)) return res.status(404).end();
+  res.setHeader('Cache-Control', 'no-cache');
+  res.sendFile(f);
 });
 
 register(io);
