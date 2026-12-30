@@ -11,16 +11,20 @@
   const sw = { running: false, startedAt: 0, elapsed: 0 };
   function swElapsed() { return sw.elapsed + (sw.running ? Date.now() - sw.startedAt : 0); }
   function fmtSw(ms) { const t = Math.floor(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }
+  // v3.21 (F2): tiden regnes mod SERVERENS klokke (TG.now) — tablettens eget ur kunne
+  // være minutter forskudt fra storskærmen. Og timeren blinker ikke: kun tallet opdateres.
+  const tnow = () => (TG.now ? TG.now() : Date.now());
   setInterval(() => {
     const se = document.getElementById('swTime');
     if (se) { se.textContent = fmtSw(swElapsed()); se.style.color = sw.running && swElapsed() >= 90000 ? '#6F191E' : ''; }
     const rc = document.getElementById('roundCd');
-    if (rc && OV && OV.roundTimer && OV.roundTimer.endsAt) {
-      const left = Math.max(0, Math.ceil((OV.roundTimer.endsAt - Date.now()) / 1000));
-      rc.textContent = '⏱ ' + fmtCd(left);
-      rc.style.background = left <= 60 ? 'var(--burgundy, #6F191E)' : '';
+    if (rc) {
+      const ends = OV && OV.roundTimer && OV.roundTimer.endsAt;
+      const left = ends ? Math.max(0, Math.ceil((ends - tnow()) / 1000)) : null;
+      rc.textContent = left == null ? '⏱ ikke startet' : '⏱ ' + fmtCd(left);
+      rc.style.color = left != null && left <= 60 ? '#6F191E' : 'var(--navy, #032F4A)';
     }
-  }, 250);
+  }, 500);
   let joined = false;
 
   const savedCode = TG.load('tg_rd_code');
@@ -38,6 +42,7 @@
     if (!joined) return;
     TG.emit('station:overview').then((r) => {
       if (!r.ok) { toast(r.error || 'Fejl', 'err'); return; }
+      if (r.now) TG.clockOffset = r.now - Date.now(); // v3.21 (F2): synk mod serverens klokke
       OV = r; render();
     });
   }
@@ -49,7 +54,7 @@
     clear(root);
     const wrap = el('div.big-center');
     const card = el('div.card', { style: 'min-width:300px' });
-    card.appendChild(el('div.eyebrow', { text: 'Løbsleder · Race Director' }));
+    card.appendChild(el('div.eyebrow', { text: 'Stationsleder · Station Director' }));
     card.appendChild(el('h1', { text: 'The Great Team Derby', style: 'font-size:26px;margin:6px 0 14px' }));
     const inp = el('input', { type: 'text', placeholder: 'SPILKODE', style: 'font-size:20px;text-transform:uppercase;text-align:center' });
     const btn = el('button.btn.gold.block.lg', { text: 'Tilslut', style: 'margin-top:10px' });
@@ -70,11 +75,11 @@
     if (!OV) return;
     clear(root);
     const head = el('div.rd-head');
-    head.appendChild(el('div', {}, [el('div.eyebrow', { text: 'Løbsleder · stationer' }), el('h1', { text: ui.station ? stName(ui.station) : 'Vælg station' })]));
-    // v3.8/v3.19 (Betina): runde-nedtællingen er ALTID synlig — også før timeren er startet
+    head.appendChild(el('div', {}, [el('div.eyebrow', { text: 'Stationsleder' }), el('h1', { text: ui.station ? stName(ui.station) : 'Vælg station' })]));
+    // v3.21 (R11): altid synlig — hvid boks med BLÅ skrift (før: hvid skrift på mørk, og den 'blinkede')
     const rtEnds = OV.roundTimer && OV.roundTimer.endsAt;
-    const left = rtEnds ? Math.max(0, Math.ceil((rtEnds - Date.now()) / 1000)) : null;
-    head.appendChild(el('span#roundCd', { style: 'background:var(--navy,#032F4A);color:#fff;font-weight:800;font-size:22px;border-radius:999px;padding:8px 18px;font-variant-numeric:tabular-nums', text: left == null ? '⏱ ikke startet' : '⏱ ' + fmtCd(left) }));
+    const left = rtEnds ? Math.max(0, Math.ceil((rtEnds - tnow()) / 1000)) : null;
+    head.appendChild(el('span#roundCd', { style: 'background:#fff;border:2px solid var(--navy,#032F4A);color:var(--navy,#032F4A);font-weight:800;font-size:26px;border-radius:14px;padding:8px 18px;font-variant-numeric:tabular-nums', text: left == null ? '⏱ ikke startet' : '⏱ ' + fmtCd(left) }));
     const leave = el('button.btn.sm.ghost', { text: ui.station ? '← Stationer' : 'Forlad' });
     leave.addEventListener('click', () => {
       if (ui.station) { ui.station = null; render(); return; }
@@ -95,13 +100,21 @@
       const waiting = OV.teams.filter((t) => ((OV.puzzle || {})[t.id] || {}).pending).length;
       const pb = el('button.st-btn', { style: 'border-color:var(--gold);background:var(--cream-2)' }, [
         el('b', { text: '🧩 Puslespil — godkend procent' }),
-        el('span', { text: waiting ? '🔔 ' + waiting + ' stald(e) har bedt om godkendelse' : '600 DD pr. 25 % samlet + 600 bonus ved 100 %' }),
+        el('span', { text: waiting ? '🔔 ' + waiting + ' stald(e) har bedt om godkendelse' : '600 DD pr. 25 % — bonus +600 KUN ved 100 %' }),
       ]);
       pb.addEventListener('click', () => { ui.station = '__puzzle'; render(); });
       root.appendChild(pb);
+      // v3.21 (R11): facitlisten er også på stationslederens tablet
+      const fb = el('button.st-btn', { style: 'border-color:var(--navy)' }, [
+        el('b', { text: '📖 Facitliste' }),
+        el('span', { text: "Svar på Tip en 13'er, Tidslinjen, dyster og Træningsbanen — pr. stald" }),
+      ]);
+      fb.addEventListener('click', () => { ui.station = '__facit'; ui.facit = null; TG.emit('host:solutions').then((r) => { if (r && r.ok) { ui.facit = r; render(); } else toast((r && r.error) || 'Kunne ikke hente facit', 'err'); }); render(); });
+      root.appendChild(fb);
       return;
     }
 
+    if (ui.station === '__facit') { renderFacit(); return; }
     if (ui.station === '__puzzle') { renderPuzzle(); return; }
 
     // v3.8: stopur til officielle forsøg (90 sek. på Jockey Guiding/Stabl Høballer, 20 sek. på Æblefarm)
@@ -115,7 +128,7 @@
     swCard.appendChild(el('span', { style: 'font-size:12px;color:#5b6b7d', text: 'Bliver rød ved 90 sek.' }));
     root.appendChild(swCard);
     // team-liste for valgt station
-    root.appendChild(el('p', { style: 'font-size:13px;color:#5b6b7d;margin:0 0 10px', text: 'Husk involveringsreglen: HELE stalden skal være samlet. Bestået udbetaler automatisk — dumpet starter kun cooldown.' }));
+    root.appendChild(el('p', { style: 'font-size:13px;color:#5b6b7d;margin:0 0 10px', text: 'Husk involveringsreglen: HELE stalden skal være samlet ved HVERT officielt forsøg. Bestået udbetaler automatisk (præmien falder 10 % pr. bestået) — dumpet starter kun cooldown.' }));
     OV.teams.forEach((t) => {
       const m = (OV.matrix[t.id] || {})[ui.station] || {};
       const row = el('div.team-row');
@@ -143,7 +156,7 @@
 
   // v3.2: puslespil-godkendelse — vurdér procent samlet, beløbet udbetales automatisk
   function renderPuzzle() {
-    root.appendChild(el('p', { style: 'font-size:13px;color:#5b6b7d;margin:0 0 10px', text: 'Vurdér hvor stor en del af puslespillet stalden har samlet. 600 DD pr. 25 % + 600 i bonus ved 100 %. Kan kun godkendes én gang pr. stald.' }));
+    root.appendChild(el('p', { style: 'font-size:13px;color:#5b6b7d;margin:0 0 10px', text: 'Vurdér hvor stor en del af puslespillet stalden har samlet. 600 DD pr. 25 % — og +600 i bonus KUN ved 100 %. Kan kun godkendes én gang pr. stald.' }));
     OV.teams.forEach((t) => {
       const p = (OV.puzzle || {})[t.id] || {};
       const row = el('div.team-row');
@@ -176,7 +189,41 @@
     });
   }
 
-  function stName(id) { if (id === '__puzzle') return '🧩 Puslespil'; const s = (OV && OV.stations || []).find((x) => x.id === id); return s ? s.name : id; }
+  function stName(id) { if (id === '__puzzle') return '🧩 Puslespil'; if (id === '__facit') return '📖 Facitliste'; const s = (OV && OV.stations || []).find((x) => x.id === id); return s ? s.name : id; }
+
+  // v3.21 (R11): facitliste — samme data som hostens 📖-panel
+  function renderFacit() {
+    if (!ui.facit) { root.appendChild(el('div.card', {}, [el('p', { text: 'Henter facit…' })])); return; }
+    const F = ui.facit;
+    if ((F.duels || []).length) {
+      const box = el('div.card', { style: 'margin-bottom:10px' });
+      box.appendChild(el('b', { text: '⚔️ Aktive dyster' }));
+      F.duels.forEach((d) => {
+        box.appendChild(el('div', { style: 'font-weight:700;margin-top:6px', text: d.label }));
+        d.questions.forEach((q, i) => box.appendChild(el('div', { style: 'font-size:14px;color:#33445c', text: (i + 1) + '. ' + q.q + ' → ' + q.answer + (q.unit ? ' ' + q.unit : '') })));
+      });
+      root.appendChild(box);
+    }
+    (F.teams || []).forEach((ft) => {
+      const d = document.createElement('details');
+      d.style.cssText = 'margin:6px 0;background:#fff;border:1px solid var(--line,#d9d2c0);border-radius:12px;padding:10px 14px';
+      const s = document.createElement('summary');
+      s.style.cssText = 'cursor:pointer;font-weight:800;font-size:17px';
+      s.textContent = ft.teamNumber + '. ' + ft.stableName;
+      d.appendChild(s);
+      const add = (t, strong) => { const n = document.createElement('div'); n.style.cssText = 'font-size:14px;color:#33445c;margin-top:' + (strong ? '8px' : '2px') + (strong ? ';font-weight:800;color:#032F4A' : ''); n.textContent = t; d.appendChild(n); };
+      add("🎯 Tip en 13'er — sæt " + ft.tip13.setId, true);
+      ft.tip13.questions.forEach((q, i) => add((i + 1) + '. ' + q.q + ' → ' + q.answer));
+      add('🕰️ Tidslinjen — holdets træk i rigtig rækkefølge', true);
+      if (ft.tidslinje) ft.tidslinje.forEach((e2, i) => add((i + 1) + '. kort nr. ' + e2.n + ' · ' + e2.year + ' — ' + e2.label));
+      else add('Intet aktivt træk lige nu.');
+      if (ft.mindpuzzle) {
+        add('🧠 Træningsbanen — niveau ' + ft.mindpuzzle.level + ' (challenge ' + ft.mindpuzzle.book + ')', true);
+        ft.mindpuzzle.answers.forEach((a) => add(a));
+      }
+      root.appendChild(d);
+    });
+  }
 
   if (!savedCode) joinView();
 })();
