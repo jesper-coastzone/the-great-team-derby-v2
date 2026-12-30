@@ -84,7 +84,7 @@ const LEVELS = [
     questions: [
       { letter: 'Y', correct: 'pink' },
       { letter: 'U', correct: 'gul' },
-      { letter: 'X', correct: 'lysegroen' },
+      { letter: 'X', correct: 'pink' }, // v3.21 (F7): facit rettet efter Betinas fysiske byg — var lysegroen
     ] },
 
   // ---------- EXPERT ----------

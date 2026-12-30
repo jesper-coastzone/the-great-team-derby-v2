@@ -83,11 +83,11 @@ const gameConfig = {
   // Basis-terning er 2-5; jockeyen ændrer TOP (max) og BUND (min).
   // Hyren betales af Staldkassen og gælder KUN sæsonens løb — derefter tilbage i puljen.
   jockeys: [
-    { id: 'turbo-thea',    name: 'Turbo-Thea',    nameEn: 'Turbo Taylor',   topMod: 3, bottomMod: 0,  minPrice: 800, emoji: '🔥',
+    { id: 'turbo-thea',    name: 'Turbo-Thea',    nameEn: 'Turbo Taylor',   topMod: 2, bottomMod: 0,  minPrice: 800, emoji: '🔥', // v3.21 (B1): topMod 3→2 — løbet skal ikke afgøres på 3 slag
       profile: { da: 'Vovehalsen — fremadlænet, briller i panden', en: 'The daredevil — leaning forward, goggles up' } },
-    { id: 'vilde-viggo',   name: 'Vilde Viggo',   nameEn: 'Wild William',   topMod: 4, bottomMod: -1, minPrice: 800, emoji: '🎰',
+    { id: 'vilde-viggo',   name: 'Vilde Viggo',   nameEn: 'Wild William',   topMod: 2, bottomMod: -1, minPrice: 800, emoji: '🎰', // v3.21 (B1): topMod 4→2
       profile: { da: 'Gambleren — fest eller fiasko', en: 'The gambler — jackpot or bust' } },
-    { id: 'lyn-louise',    name: 'Lyn-Louise',    nameEn: 'Lightning Lara', topMod: 2, bottomMod: 0,  minPrice: 600, emoji: '⚡',
+    { id: 'lyn-louise',    name: 'Lyn-Louise',    nameEn: 'Lightning Lara', topMod: 1, bottomMod: 0,  minPrice: 600, emoji: '⚡',
       profile: { da: 'Sprinteren — kompakt og eksplosiv', en: 'The sprinter — compact and explosive' } },
     { id: 'stjerne-stella', name: 'Stjerne-Stella', nameEn: 'Star Scarlett', topMod: 1, bottomMod: 1, minPrice: 500, emoji: '🌟',
       profile: { da: 'Allrounderen — solbriller og selvtillid', en: 'The all-rounder — sunglasses and swagger' } },
@@ -273,6 +273,8 @@ const gameConfig = {
     // v3.1: "licensen" = pynt hest + staldskilt godkendt. Mangler den, koster det slag i finalen.
     noLicenseFinalRollPenalty: 1,
   },
+  creativeBasePoints: 2, // v3.21 (B3): løbspoint for at aflevere foto af hest + skilt — alle har noget at spille for
+
   // v3.1: kreativ kåring før finalen — top 3 får løbspoint-bonus
   creativePodiumPoints: [5, 3, 2],
   // v3.5: kåringen giver OGSÅ Derby Dollars — uddel før finalens Paddock, så pengene kan bruges der
