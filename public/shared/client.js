@@ -10,7 +10,10 @@
   const API = {
     socket,
     emit,
-    onState(cb) { socket.on('state', cb); },
+    // v3.21 (F2): alle nedtællinger regner mod SERVERENS klokke — tablets/skærme har urforskelle
+    clockOffset: 0,
+    now() { return Date.now() + (API.clockOffset || 0); },
+    onState(cb) { socket.on('state', (st) => { if (st && st.now) API.clockOffset = st.now - Date.now(); cb(st); }); },
     on(ev, cb) { socket.on(ev, cb); },
     join(role, opts) { return emit('join', Object.assign({ role }, opts || {})); },
     money(n) { return (Math.round(n) || 0).toLocaleString('da-DK'); },
@@ -79,7 +82,7 @@
 
   API.countdown = (endsAt) => {
     if (!endsAt) return '';
-    const s = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
+    const s = Math.max(0, Math.round((endsAt - API.now()) / 1000));
     return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
   };
 
