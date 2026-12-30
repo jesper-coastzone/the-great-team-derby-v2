@@ -159,6 +159,12 @@
     const sy = window.scrollY; // v3.10: bevar scroll — konsollen hoppede en linje op ved hvert state-push
     clear(root);
     root.appendChild(hostbar());
+    // v3.21 (R2): live miniature af storskærmen — hosten kan altid se, hvad salen ser
+    if (window.__scrPrev && S && S.code) {
+      const pw = el('div', { style: 'margin:8px 0;border:2px solid var(--navy);border-radius:12px;overflow:hidden;background:#000' });
+      pw.appendChild(el('iframe', { src: `${ORIGIN}/screen?code=${S.code}`, style: 'width:100%;height:320px;border:0;pointer-events:none', tabindex: '-1', title: 'Storskærms-preview' }));
+      root.appendChild(pw);
+    }
     root.appendChild(tabbar()); // v3.15: to faner — Afvikling / Opsætning & ekstra
     const wrap = el('div.wrap');
     wrap.appendChild(leftCol());
@@ -187,7 +193,7 @@
     const t = S.teams.find((x) => x.id === window.__openTeamId);
     if (!t) { window.__openTeamId = null; return el('div'); }
     const ht = (S.hostTeams || []).find((x) => x.id === t.id) || { cooldowns: {}, taskStatus: {} };
-    const labelFor = (id) => { const ex = ((S.auction || {}).exercises || []).find((e) => e.id === id); return ex ? ex.name : ({ tip13: "Tip en 13'er", tidslinje: 'Tidslinjen', dyst: 'Dysten', mindpuzzle: 'Mind Puzzle' })[id] || taskLabel(id); };
+    const labelFor = (id) => { const ex = ((S.auction || {}).exercises || []).find((e) => e.id === id); return ex ? ex.name : ({ tip13: "Tip en 13'er", tidslinje: 'Tidslinjen', dyst: 'Dysten', mindpuzzle: 'Træningsbanen' })[id] || taskLabel(id); };
     const ov = el('div', { style: 'position:fixed;inset:0;background:rgba(3,15,25,.45);z-index:60;display:flex;align-items:flex-start;justify-content:center;padding:4vh 2vw;overflow:auto' });
     ov.addEventListener('click', (e) => { if (e.target === ov) { window.__openTeamId = null; render(); } });
     const card = el('div.card', { style: 'max-width:640px;width:100%;max-height:88vh;overflow:auto' });
@@ -265,9 +271,9 @@
       card.appendChild(el('div.mini', { style: 'margin:3px 0', text: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${labelFor(taskId)}: ${s.lastResult.text}` }));
     });
 
-    // 5) Manuel godkendelse (kreative + puslespil) — hvis stalden er fanget eller noget blev glemt
-    card.appendChild(el('h3', { text: '✅ Godkend manuelt', style: 'margin-top:12px' }));
-    [['horseStyling', 'Pynt hest'], ['stableSign', 'Staldskilt']].forEach(([id, label]) => {
+    // 5) Manuel godkendelse (kreative + puslespil) — og NULSTIL en godkendelse (v3.21, R2)
+    card.appendChild(el('h3', { text: '✅ Godkend / nulstil', style: 'margin-top:12px' }));
+    [['horseStyling', 'Pynt hest (foto)'], ['stableSign', 'Staldskilt (foto)']].forEach(([id, label]) => {
       const st = (ht.taskStatus || {})[id] || {};
       const row = el('div.row', { style: 'gap:8px;align-items:center;margin:4px 0' });
       row.appendChild(el('span', { style: 'flex:1', text: `${st.completed ? '✅' : '⬜'} ${label}` }));
@@ -275,12 +281,21 @@
         const b = el('button.btn.sm.turf', { text: 'Markér godkendt' });
         b.addEventListener('click', () => TG.emit('host:approve', { teamId: t.id, taskId: id, approve: true }).then(check));
         row.appendChild(b);
+      } else {
+        const r = el('button.btn.sm.ghost', { text: '↺ Nulstil' });
+        r.addEventListener('click', () => { if (confirm(label + ': nulstil godkendelsen? (Udbetalte DD justeres med "Giv Derby Dollars".)')) TG.emit('host:resetTask', { teamId: t.id, taskId: id }).then(check); });
+        row.appendChild(r);
       }
       card.appendChild(row);
     });
     const pz = (ht.taskStatus || {}).puzzle || {};
     const pzRow = el('div.row', { style: 'gap:8px;align-items:center;margin:4px 0' });
     pzRow.appendChild(el('span', { style: 'flex:1', text: `${pz.completed ? '✅' : '⬜'} Puslespil` }));
+    if (pz.completed) {
+      const r0 = el('button.btn.sm.ghost', { text: '↺ Nulstil' });
+      r0.addEventListener('click', () => { if (confirm('Puslespil: nulstil godkendelsen? (Udbetalte DD justeres med "Giv Derby Dollars".)')) TG.emit('host:resetTask', { teamId: t.id, taskId: 'puzzle' }).then(check); });
+      pzRow.appendChild(r0);
+    }
     if (!pz.completed) {
       const sel = el('select');
       [['25', '25 %'], ['50', '50 %'], ['75', '75 %'], ['100', '100 %']].forEach(([v, l]) => { const o = el('option', { value: v, text: l }); if (v === '100') o.selected = true; sel.appendChild(o); });
@@ -325,7 +340,11 @@
     b.appendChild(el('div', { style: 'width:34px;height:34px', html: TG.motif.compass('#B8A993') }));
     b.appendChild(el('div', {}, [el('div', { style: 'font-size:11px;letter-spacing:2px;opacity:.7', text: 'SPILKODE' }), el('div.code', { text: S.code })]));
     // v3.14: skærm-linket er en knap, der åbner storskærmen i et nyt vindue (Betina 9/12)
+    // v3.21 (R2): + live preview af storskærmen direkte i konsollen
+    const pv = el('button', { text: window.__scrPrev ? '👁 Skjul preview' : '👁 Skærm-preview', style: 'background:var(--gold);color:#1c1c1c;padding:6px 12px;border-radius:8px;border:none;font-weight:700;margin-right:10px;cursor:pointer;font:inherit' });
+    pv.addEventListener('click', () => { window.__scrPrev = !window.__scrPrev; render(); });
     const urls = el('div.urls', {}, [
+      pv,
       el('a', { href: `${ORIGIN}/screen?code=${S.code}`, target: '_blank', rel: 'noopener', text: `🖥 Åbn storskærmen (${S.code})`, style: 'display:inline-block;background:var(--navy);color:#fff;padding:6px 12px;border-radius:8px;text-decoration:none;font-weight:700;margin-right:10px' }),
       el('span', { text: `Tablet: ${ORIGIN}/team` }),
     ]);
@@ -441,7 +460,13 @@
         box.appendChild(timerRow);
       }
     } else if (phase === 'paddock') {
-      // Paddocken: investeringsvinduet — timeren starter automatisk ved slide-skift
+      // v3.21 (B6): Paddocken åbner IKKE selv — hosten giver startskuddet her
+      if (!S.paddockOpen) {
+        const openBtn = el('button.btn.gold.lg', { text: '🏇 Åbn Paddocken — startskud til auktion, dagsform & odds' });
+        openBtn.addEventListener('click', () => TG.emit('host:openPaddock', {}).then(check));
+        box.appendChild(openBtn);
+        box.appendChild(el('p.mini', { text: 'Staldene ser "Paddocken åbner om lidt", til du trykker. Jockeyauktionen lukker automatisk 1 min. før Paddocken.' }));
+      }
       const row = el('div.row.wrap');
       row.appendChild(btn('Genstart Paddock (3 min)', 'host:startPaddockTimer', {}, '.gold'));
       row.appendChild(btn('+1 min', 'host:adjustPaddockTimer', { deltaSeconds: 60 }, '.turf'));
@@ -511,9 +536,10 @@
     const type = S.slide.kind === 'final-race' ? 'final' : 'normal';
     const row = el('div.row.wrap');
     const b = (l, ev, p, cls) => { const x = el('button.btn' + (cls || ''), { text: l }); x.addEventListener('click', () => TG.emit(ev, p).then(check)); return x; };
-    row.appendChild(b('Start løb', 'host:startRace', { type }, '.turf'));
-    row.appendChild(b('Åbn rolling', 'host:openRolling', {}, '.gold'));
-    row.appendChild(b('Luk rolling', 'host:closeRolling', {}));
+    // v3.21 (B2, Betina): KUN to knapper — start+rolling i ét klik, og afslut & udbetal.
+    const startAll = el('button.btn.turf', { text: '▶ Start løb & åbn rolling' });
+    startAll.addEventListener('click', () => TG.emit('host:startRace', { type }).then((r) => { check(r); TG.emit('host:openRolling', {}).then(check); }));
+    row.appendChild(startAll);
     const finish = el('button.btn.burgundy', { text: 'Afslut løb & udbetal' });
     finish.addEventListener('click', () => {
       if (!confirm('Afslut løbet og udbetal løbspoint + præmier?\n\nDette kan IKKE fortrydes. Tjek slag-status først — har alle stalde brugt deres slag?')) return;
@@ -772,7 +798,7 @@
     right.appendChild(tgl);
     head.appendChild(right);
     c.appendChild(head);
-    if (!window.__facitOpen) { c.appendChild(el('p.mini', { text: "Svar på Tip en 13'er, Tidslinjen, Dysten og Mind Puzzle — pr. stald. Vises aldrig på storskærmen." })); return c; }
+    if (!window.__facitOpen) { c.appendChild(el('p.mini', { text: "Svar på Tip en 13'er, Tidslinjen, Dysten og Træningsbanen — pr. stald. Vises aldrig på storskærmen." })); return c; }
     const F = window.__facit;
     if (!F) { c.appendChild(el('p.mini', { text: 'Henter…' })); return c; }
     if ((F.duels || []).length) {
@@ -795,7 +821,7 @@
       if (ft.tidslinje) ft.tidslinje.forEach((e2, i) => d.appendChild(el('div.mini', { text: (i + 1) + '. kort nr. ' + e2.n + ' · ' + e2.year + ' — ' + e2.label })));
       else d.appendChild(el('div.mini', { text: 'Intet aktivt træk lige nu — tryk ↻ når holdet har trukket.' }));
       if (ft.mindpuzzle) {
-        d.appendChild(el('div.mini', { style: 'margin-top:6px;font-weight:700', text: '🧠 Mind Puzzle — niveau ' + ft.mindpuzzle.level + ' (challenge ' + ft.mindpuzzle.book + ' i hæftet)' }));
+        d.appendChild(el('div.mini', { style: 'margin-top:6px;font-weight:700', text: '🧠 Træningsbanen — niveau ' + ft.mindpuzzle.level + ' (challenge ' + ft.mindpuzzle.book + ' i hæftet)' }));
         ft.mindpuzzle.answers.forEach((a) => d.appendChild(el('div.mini', { text: a })));
       }
       c.appendChild(d);
