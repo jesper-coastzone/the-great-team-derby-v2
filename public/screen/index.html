@@ -13,7 +13,7 @@
 <style>
   body { background: linear-gradient(rgba(233,220,200,0.86), rgba(233,220,200,0.86)), url('/assets/hero-baggrund.png') no-repeat center/cover; background-color: var(--cream); overflow: hidden; }
   .stage { position: fixed; inset: 0; display: flex; flex-direction: column; padding: 4vh 5vw; }
-  .brandbar { display: flex; align-items: center; gap: 16px; }
+  .brandbar { display: flex; align-items: center; gap: 16px; position: relative; z-index: 6; } /* v3.21 (F11): spilkoden lå bag hjørnemotivet */
   .brandbar .eyebrow { font-size: 1.1vw; }
   .brandbar .code { margin-left: auto; text-align: right; }
   .brandbar .code .lbl { font-size: .9vw; letter-spacing: 2px; text-transform: uppercase; color: var(--text-faint); }
@@ -22,7 +22,7 @@
   .content h1 { font-size: 6vw; margin: .2em 0; }
   .content h2 { font-size: 3.4vw; }
   .lead { font-size: 1.8vw; color: #33445c; max-width: 60ch; }
-  .corner-motif { position: fixed; top: -2vw; right: -1vw; width: 16vw; opacity: .5; }
+  .corner-motif { position: fixed; top: -2vw; right: -1vw; width: 16vw; opacity: .5; z-index: 0; pointer-events: none; }
   .flow { display: flex; gap: 1vw; flex-wrap: wrap; margin-top: 2vh; }
   .flow .step { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 1.2vw 1.6vw; font-weight: 700; font-size: 1.4vw; box-shadow: var(--shadow); }
   .flow .arrow { align-self: center; color: var(--gold); font-size: 1.6vw; }
@@ -41,12 +41,12 @@
   @keyframes snowfall { to { transform: translateY(112vh) rotate(300deg); } }
   .lane { position: relative; height: 6.2vh; background: #2A7249; border-radius: 10px; border: 2px solid #17402c; overflow: hidden; box-shadow: inset 0 .8vh 1.6vh rgba(0,0,0,.25), inset 0 -.4vh 1vh rgba(255,255,255,.05); }
   .lane .course { position: absolute; top: 0; bottom: 0; right: 0; }
-  .lane .course .startline { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: repeating-linear-gradient(180deg, #fff 0 6px, rgba(255,255,255,.35) 6px 12px); z-index: 1; }
+  .lane .course .startline { position: absolute; top: 0; bottom: 0; width: 4px; background: repeating-linear-gradient(180deg, #fff 0 6px, rgba(255,255,255,.35) 6px 12px); z-index: 1; } /* v3.21: placeres af JS efter startboksen */
   .lane .marker { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.13); }
   .lane .finish { position: absolute; right: 0; top: 0; bottom: 0; width: 6px; background-image: repeating-linear-gradient(180deg,#fff 0 8px,#111 8px 16px); }
   .goal-portal { position: absolute; right: 0; top: 0; bottom: 0; width: 0; z-index: 5; }
   .goal-portal .beam { position: absolute; left: -1px; top: 0; bottom: 0; width: 3px; background: rgba(233,220,200,.35); }
-  .goal-portal .sign { position: absolute; top: -3.2vh; left: 50%; transform: translateX(-50%); background: #032F4A; color: #E9DCC8; font-family: var(--font-display); font-weight: 900; font-size: 1.8vh; letter-spacing: 4px; padding: .35vh 1.1vw; border-radius: 8px; border: 2px solid var(--gold); white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+  .goal-portal .sign { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); /* v3.21 (F5): MÅL står PÅ banen */ background: #032F4A; color: #E9DCC8; font-family: var(--font-display); font-weight: 900; font-size: 1.8vh; letter-spacing: 4px; padding: .35vh 1.1vw; border-radius: 8px; border: 2px solid var(--gold); white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
   .lane .horse { position: absolute; top: 50%; transform: translateY(-50%); left: 1%; width: 4vh; height: 4vh; transition: left .9s cubic-bezier(.25,.8,.35,1); }
   .lane .horse .silhouette { width: 100%; height: 100%; }
   .lane.galloping .horse .silhouette { animation: gallop .5s ease-in-out infinite; }
