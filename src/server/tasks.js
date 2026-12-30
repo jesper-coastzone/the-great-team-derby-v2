@@ -510,7 +510,7 @@ function stationOverview(game) {
   });
   // v3.8: runde-nedtælling med til løbslederens tablet, så den kan følges udenfor
   const roundTimer = game.timers && game.timers.round ? { endsAt: game.timers.round.endsAt } : null;
-  return { ok: true, stations, teams, matrix, puzzle, tasksUnlocked: !!game.tasksUnlocked, roundTimer, currentRound: game.currentRound || 0, phase: game.currentPhase || null };
+  return { ok: true, now: Date.now(), stations, teams, matrix, puzzle, tasksUnlocked: !!game.tasksUnlocked, roundTimer, currentRound: game.currentRound || 0, phase: game.currentPhase || null }; // v3.21 (F2): serverklokke med
 }
 
 function resolveStationAttempt(game, teamId, exerciseId, passed) {

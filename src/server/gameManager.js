@@ -62,15 +62,9 @@ function enterPhase(game, slide) {
       break;
     }
     case PHASES.PADDOCK: {
-      // Paddocken åbner automatisk med timer — kun her kan der investeres og væddes.
-      startPaddockTimer(game);
-      races.computePaddockOdds(game); // lås odds-tavlen ("morning line")
-      // v3 etape 2: jockey-auktionen åbner automatisk med Paddocken (ny pr. sæson)
-      const ja = game.jockeyAuction;
-      const round = game.currentRound || 1;
-      if (!ja || ja.round !== round || ja.status === 'idle') {
-        require('./jockeyAuction').openAuction(game, round);
-      }
+      // v3.21 (B6, Betina): Paddocken åbner IKKE automatisk — hosten giver startskuddet
+      // med host:openPaddock (samme mønster som runde-timeren). Odds vises som preview.
+      races.computePaddockOdds(game);
       break;
     }
     default: break;
@@ -129,6 +123,22 @@ function startPaddockTimer(game, seconds) {
 }
 function stopPaddockTimer(game) { delete game.timers.paddock; gs.logEvent(game, 'Paddocken er lukket.'); return { ok: true }; }
 
+// v3.21 (B6): hostens startskud — åbner Paddock-timeren OG sæsonens jockey-auktion
+function openPaddock(game, seconds) {
+  const slide = currentSlide(game);
+  if (!slide || slide.phase !== PHASES.PADDOCK) return { ok: false, error: 'Paddocken kan kun åbnes på Paddock-slidet.' };
+  if (game.timers.paddock && now() < game.timers.paddock.endsAt) return { ok: false, error: 'Paddocken er allerede åben.' };
+  startPaddockTimer(game, seconds);
+  races.computePaddockOdds(game);
+  const ja = game.jockeyAuction;
+  const round = game.currentRound || 1;
+  if (!ja || ja.round !== round || ja.status === 'idle') {
+    require('./jockeyAuction').openAuction(game, round);
+  }
+  gs.logEvent(game, '🏇 Hosten åbnede Paddocken — auktion, dagsform og odds er i gang.');
+  return { ok: true };
+}
+
 // Må der investeres lige nu? (bruges af team:invest)
 function paddockOpen(game) {
   if (game.currentPhase !== PHASES.PADDOCK) return false;
@@ -168,5 +178,5 @@ function tick(game) {
 
 module.exports = {
   goToSlide, next, prev, currentSlide, joinTeam, setStableInfo,
-  startRoundTimer, stopRoundTimer, startPaddockTimer, stopPaddockTimer, paddockOpen, tick,
+  startRoundTimer, stopRoundTimer, startPaddockTimer, stopPaddockTimer, openPaddock, paddockOpen, tick,
 };

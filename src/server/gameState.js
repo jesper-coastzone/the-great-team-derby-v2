@@ -274,6 +274,9 @@ function publicTeam(t) {
     managerName: t.managerName || '',
     ready: t.ready,
     joined: t.joined,
+    // v3.21 (B3): foto-kåring — har stalden afleveret billeder af hest og skilt?
+    photoHest: !!((t.taskStatus || {}).horseStyling || {}).photo,
+    photoSkilt: !!((t.taskStatus || {}).stableSign || {}).photo,
     connected: t.connected,
     isBot: !!t.isBot,
     raceBoosts: Object.keys(t.raceBoosts || {}),
@@ -377,6 +380,8 @@ function buildStateFor(game, role, teamId) {
   const meBenched = !me && teamId ? (game.benchedTeams || []).find((t) => t.id === teamId) : null;
   const race = currentRace(game);
   const state = {
+    now: Date.now(), // v3.21 (F2): serverklokken — klienterne synkroniserer alle nedtællinger mod den
+    paddockOpen: !!(game.timers && game.timers.paddock), // v3.21 (B6): Paddocken åbner først på hostens klik
     code: game.code,
     lang: game.settings.lang || 'da',
     theme: (game.settings && game.settings.theme) || 'classic',

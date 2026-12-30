@@ -454,11 +454,24 @@ function register(io) {
       const g = gameOf(); if (!g) return ack(cb, { ok: false, error: 'Intet spil.' });
       ack(cb, tasks.stationOverview(g));
     });
-    // v3.19 (Betina): facitliste til host-konsollen — kun host
+    // v3.19 (Betina): facitliste — host OG stationslederens tablet (v3.21, R11)
     socket.on('host:solutions', (_, cb) => {
-      const g = gameOf(); if (!g || !isHost()) return ack(cb, { ok: false, error: 'Kun host.' });
+      const g = gameOf(); if (!g || !(isHost() || socket.data.role === 'station')) return ack(cb, { ok: false, error: 'Kun host/stationsleder.' });
       ack(cb, tasks.buildSolutions(g));
     });
+    // v3.21 (B6): hostens startskud til Paddocken
+    socket.on('host:openPaddock', (p, cb) => hostMut((g) => gm.openPaddock(g, p && p.seconds), cb));
+    // v3.21 (R2): nulstil en godkendelse på en stald (pengejustering sker via host:addMoney)
+    socket.on('host:resetTask', (p, cb) => hostMut((g) => {
+      const t = gs.getTeam(g, p && p.teamId);
+      if (!t) return { ok: false, error: 'Ukendt stald.' };
+      const id = String((p && p.taskId) || '');
+      if (!['horseStyling', 'stableSign', 'puzzle'].includes(id)) return { ok: false, error: 'Opgaven kan ikke nulstilles.' };
+      t.taskStatus[id] = { completed: false, count: ((t.taskStatus[id] || {}).count || 0) };
+      if (id !== 'puzzle') { t.derbyLicense = false; t.creativeBasePaid = false; }
+      gs.logEvent(g, `Hosten nulstillede ${id} for ${t.stableName}.`);
+      return { ok: true };
+    }, cb));
     socket.on('station:resolve', (p, cb) => {
       const g = gameOf(); if (!g) return ack(cb, { ok: false, error: 'Intet spil.' });
       if (!g.tasksUnlocked) return ack(cb, { ok: false, error: LX(g, 'Stationerne åbner, når træningen starter.', 'Stations open when the training phase starts.') });
