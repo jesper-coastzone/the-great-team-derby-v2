@@ -146,6 +146,7 @@
     bar.appendChild(el('div', {}, [el('div.name', { text: (S.theme === 'jul' ? '🎄 ' : '') + me.stableName }), el('div', { style: 'font-size:11px;opacity:.75', text: S.slide.title })]));
     const m = el('div.metrics');
     m.appendChild(metric(TX('Staldkassen', 'Stable Fund'), sd(me.cash)));
+    m.appendChild(metric(TX('Staldværdi', 'Stable value'), sd(me.totalValue))); // v3.21 (R4/B9)
     m.appendChild(metric(TX('Løbspoint', 'Race Points'), String(me.racePoints || 0)));
     bar.appendChild(m);
     return bar;
@@ -247,7 +248,7 @@
     const steps = [
       [TX('Træning', 'Training'), TX('Løs opgaver og stationer · tjen Derby Dollars', 'Solve tasks and stations · earn Derby Dollars'), 'puslespil-opgaver', '#2A4B3B'],
       [TX('Paddocken', 'The Paddock'), TX('Jockey-auktion · dagsform · odds-tavlen', 'Jockey auction · race-day form · the odds board'), 'hammer-auktion', '#B8A993'],
-      [TX('Løbet', 'The Race'), TX('5 spurter — placeringen giver løbspoint', '5 sprints — placement earns Race Points'), 'maalflag', '#6F191E'],
+      [TX('Løbet', 'The Race'), TX('Først i mål — placeringen giver løbspoint', 'First home — placement earns Race Points'), 'maalflag', '#6F191E'],
     ];
     steps.forEach(([t, d, icon, color], i) => {
       const card = el('div.card', { style: `border-left:8px solid ${color};display:flex;align-items:center;gap:14px` });
@@ -261,8 +262,8 @@
     const fin = el('div.card', { style: 'background:var(--navy);display:flex;align-items:center;gap:14px' });
     fin.appendChild(TG.assetImg('pokal', { style: 'width:44px;height:44px;flex:none' }));
     fin.appendChild(el('div', {}, [
-      el('div', { style: 'font-family:var(--font-display);font-weight:800;font-size:18px;color:#fff', text: TX('Til sidst: The Great Team Derby', 'At the end: The Great Team Derby') }),
-      el('div', { style: 'font-size:13px;color:rgba(233,220,200,.85)', text: TX('Finalen vejer dobbelt i løbspoint — der er altid plads til comeback.', 'The final counts double in Race Points — there is always room for a comeback.') }),
+      el('div', { style: 'font-family:var(--font-display);font-weight:800;font-size:18px;color:#fff', text: TX('Sidste sæson: The Great Team Derby', 'Last season: The Great Team Derby') }),
+      el('div', { style: 'font-size:13px;color:rgba(233,220,200,.85)', text: TX('Løbspointene fordobles i finalen — der er altid plads til comeback.', 'Race Points are doubled in the final — there is always room for a comeback.') }),
     ]));
     wrap.appendChild(fin);
     return wrap;
@@ -285,14 +286,18 @@
     c.appendChild(mk(TX('Staldnavn', 'Stable name'), 'stableName', me.stableName));
     c.appendChild(mk(TX('Hestens navn', 'Horse name'), 'horseName', me.horseName));
     c.appendChild(mk(TX('Staldansvarlig (jeres kontaktperson)', 'Stable Manager (your contact person)'), 'managerName', me.managerName));
-    const save = el('button.btn.block', { text: TX('Gem', 'Save') });
-    save.addEventListener('click', () => TG.emit('team:setStable', { stableName: f.stableName.value, horseName: f.horseName.value, managerName: f.managerName.value }).then((r) => { if (r.ok) { ui.setupDraft = {}; toast(TX('Gemt', 'Saved'), 'ok'); } }));
-    // v3.16: en klar-melding er ENDELIG (Betina 9/12) — kun løbsledelsen kan fortryde den
+    // v3.21 (R6): ÉN knap — "Gem" udgik (nogle troede de var færdige). Klar-knappen
+    // gemmer OG melder klar, og den låses op, når alle tre felter er udfyldt.
+    const filled = () => ['stableName', 'horseName', 'managerName'].every((k) => (f[k].value || '').trim().length > 0);
     const ready = me.ready
       ? el('div', { style: 'margin-top:10px;text-align:center;font-weight:800;color:var(--turf);font-size:18px', text: TX('✓ I er klar! Vent på de andre stalde…', '✓ You are ready! Waiting for the other stables…') })
-      : el('button.btn.gold.block', { text: TX('Vi er klar!', 'We are ready!'), style: 'margin-top:10px' });
-    if (!me.ready) ready.addEventListener('click', () => { if (!confirm(TX('Meld jeres stald klar? I kan ikke fortryde selv.', 'Mark your stable as ready? You cannot undo this yourselves.'))) return; TG.emit('team:setStable', { stableName: f.stableName.value, horseName: f.horseName.value, managerName: f.managerName.value, ready: true }).then((r) => { if (r.ok) { ui.setupDraft = {}; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); ui.renderedMode = null; render(); } }); });
-    c.appendChild(save); c.appendChild(ready);
+      : el('button.btn.gold.block.lg', { text: TX('Vi er klar!', 'We are ready!'), style: 'margin-top:12px' });
+    const hint = me.ready ? null : el('p.muted', { style: 'font-size:13px;text-align:center;margin-top:6px', text: TX('Knappen åbner, når alle tre felter er udfyldt.', 'The button unlocks when all three fields are filled in.') });
+    const sync = () => { if (me.ready) return; const ok = filled(); ready.disabled = ok ? null : true; ready.style.opacity = ok ? '' : '.55'; if (hint) hint.style.display = ok ? 'none' : ''; };
+    Object.values(f).forEach((i) => i.addEventListener('input', sync));
+    if (!me.ready) ready.addEventListener('click', () => { if (!filled()) return; if (!confirm(TX('Meld jeres stald klar? I kan ikke fortryde selv.', 'Mark your stable as ready? You cannot undo this yourselves.'))) return; TG.emit('team:setStable', { stableName: f.stableName.value, horseName: f.horseName.value, managerName: f.managerName.value, ready: true }).then((r) => { if (r.ok) { ui.setupDraft = {}; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); ui.renderedMode = null; render(); } }); });
+    c.appendChild(ready); if (hint) c.appendChild(hint);
+    sync();
     return c;
   }
 
@@ -335,9 +340,9 @@
     c.appendChild(stationer);
     const faste = el('div', { 'data-psfocus': 'faste' });
     faste.appendChild(el('div.eyebrow', { text: TX('De faste opgaver (åbner når sæsonen starter)', 'The standing tasks (open when the season starts)'), style: 'margin-top:14px' }));
-    faste.appendChild(psCard(TX('Puslespil', 'The Puzzle'), TX('Et langt team-puslespil. Jo mere I når før finalen, jo flere Derby Dollars: 600 DD pr. 25 % samlet — og 600 i bonus, hvis I når det hele.', 'A long team puzzle. The more you build before the final, the more Derby Dollars: 600 DD per 25% — plus a 600 bonus if you finish it all.')));
-    faste.appendChild(psCard(TX('Pynt jeres hest', 'Style your horse'), TX('Dekorér jeres hobbyhest. Bedømmes i den kreative showcase og giver bonus til staldværdien.', 'Decorate your hobby horse. Judged in the creative showcase and adds a bonus to your stable value.')));
-    faste.appendChild(psCard(TX('Design jeres staldskilt', 'Design your stable sign'), TX('Staldens våbenskjold. Bedømmes også i showcasen.', "Your stable's coat of arms. Also judged in the showcase.")));
+    faste.appendChild(psCard(TX('Puslespil', 'The Puzzle'), TX('Et langt team-puslespil. Jo mere I når før finalen, jo flere Derby Dollars: 600 DD pr. 25 % samlet — og +600 i bonus, KUN hvis I når 100 %.', 'A long team puzzle. The more you build before the final, the more Derby Dollars: 600 DD per 25% — plus a +600 bonus ONLY at 100%.')));
+    faste.appendChild(psCard(TX('Pynt jeres hest', 'Style your horse'), TX('Dekorér jeres hobbyhest, og aflevér et FOTO på tabletten — det vises til Den Kreative Kåring. Alle der afleverer, får løbspoint; top 3 får bonus.', 'Decorate your hobby horse and hand in a PHOTO on the tablet — it is shown at the Creative Awards. Everyone who submits earns Race Points; top 3 get a bonus.')));
+    faste.appendChild(psCard(TX('Design jeres staldskilt', 'Design your stable sign'), TX('Staldens våbenskjold med navn og slogan — skriv sloganet PÅ skiltet, og aflevér et foto på tabletten.', 'Your stable\'s coat of arms with name and slogan — write the slogan ON the sign and hand in a photo on the tablet.')));
     c.appendChild(faste);
     applyPreseasonFocus(c);
     return c;
@@ -347,7 +352,8 @@
   function applyPreseasonFocus(root) {
     const f = S.preseasonFocus;
     if (!f) return;
-    const sel = f === 'faste' ? '[data-psfocus="faste"]' : '[data-mtask="' + f + '"]';
+    // v3.21 (F12): 'stationer' er også en sektion (ikke en mtask) — før blev den aldrig fundet
+    const sel = (f === 'faste' || f === 'stationer') ? '[data-psfocus="' + f + '"]' : '[data-mtask="' + f + '"]';
     root.querySelectorAll('[data-mtask], [data-psfocus]').forEach((n) => {
       if (!n.matches(sel)) { n.style.opacity = '.25'; n.style.pointerEvents = 'none'; n.style.filter = 'grayscale(.5)'; }
     });
@@ -371,9 +377,9 @@
     const c = el('div.col');
     if (tab === 'tasks') {
       c.appendChild(psCard('📋 Opgaver', 'Her ligger de opgaver, der altid er åbne — de kræver godkendelse af hosten, når I er færdige.'));
-      c.appendChild(psCard(TX('Puslespil', 'The Puzzle'), TX('Et langt team-puslespil. Jo mere I når før finalen, jo flere Derby Dollars: 600 DD pr. 25 % samlet — og 600 i bonus, hvis I når det hele.', 'A long team puzzle. The more you build before the final, the more Derby Dollars: 600 DD per 25% — plus a 600 bonus if you finish it all.')));
-      c.appendChild(psCard(TX('Pynt jeres hest', 'Style your horse'), TX('Dekorér jeres hobbyhest. Bedømmes i den kreative showcase og giver bonus til staldværdien.', 'Decorate your hobby horse. Judged in the creative showcase and adds a bonus to your stable value.')));
-      c.appendChild(psCard(TX('Design jeres staldskilt', 'Design your stable sign'), TX('Staldens våbenskjold. Bedømmes også i showcasen.', "Your stable's coat of arms. Also judged in the showcase.")));
+      c.appendChild(psCard(TX('Puslespil', 'The Puzzle'), TX('Et langt team-puslespil. Jo mere I når før finalen, jo flere Derby Dollars: 600 DD pr. 25 % samlet — og +600 i bonus, KUN hvis I når 100 %.', 'A long team puzzle. The more you build before the final, the more Derby Dollars: 600 DD per 25% — plus a +600 bonus ONLY at 100%.')));
+      c.appendChild(psCard(TX('Pynt jeres hest', 'Style your horse'), TX('Dekorér jeres hobbyhest, og aflevér et FOTO på tabletten — det vises til Den Kreative Kåring. Alle der afleverer, får løbspoint; top 3 får bonus.', 'Decorate your hobby horse and hand in a PHOTO on the tablet — it is shown at the Creative Awards. Everyone who submits earns Race Points; top 3 get a bonus.')));
+      c.appendChild(psCard(TX('Design jeres staldskilt', 'Design your stable sign'), TX('Staldens våbenskjold med navn og slogan — skriv sloganet PÅ skiltet, og aflevér et foto på tabletten.', 'Your stable\'s coat of arms with name and slogan — write the slogan ON the sign and hand in a photo on the tablet.')));
     } else if (tab === 'exercise') {
       if (ui.psDetail) {
         const ex = (S.auction.exercises || []).find((e) => e.id === ui.psDetail);
@@ -405,8 +411,8 @@
       c.appendChild(psCard('💰 Pengeopgaver', 'Hurtige Derby Dollars med cooldown — fordel jer, så I altid har noget i gang.'));
       c.appendChild(psCard('Tip en 13\'er', '13 spørgsmål på tabletten — 100 DD pr. rigtigt svar.'));
       c.appendChild(psCard('🕰️ Tidslinjen', 'Tabletten trækker 5 numre — find de ophængte kort, og læg numrene i kronologisk rækkefølge. 150 DD pr. rigtig placering + 250 bonus for alt rigtigt.'));
-      c.appendChild(psCard('🧩 Mind Puzzle', 'Byg banen på spillepladen efter opgavekortet — tabletten godkender selv. 300 DD pr. niveau, og banerne bliver sværere og sværere.'));
-      c.appendChild(psCard('⚔️ Dysten', 'Udfordr en anden stald til en estimerings-duel (bedst af 3). Vinderen får 500 DD.'));
+      c.appendChild(psCard('🧠 Træningsbanen', 'Byg banen på spillepladen efter opgavekortet — tabletten godkender selv. 300 DD pr. niveau, og for hvert niveau stiger sværhedsgraden.'));
+      c.appendChild(psCard('⚔️ Dysten', 'Udfordr en anden stald til duel — tættest på svaret, bedst af 3. Vinderen får 500 DD.'));
     } else if (tab === 'trade') {
       c.appendChild(psCard('🔁 Byttehandel', 'Byt jeres auktionsøvelse med en anden stald — evt. med Staldollars oveni. Begge stalde skal acceptere handlen. Brug det, når jeres øvelse er ved at være tømt for værdi, eller når en anden øvelse passer bedre til holdet.'));
     } else if (tab === 'house') {
@@ -431,8 +437,8 @@
     if (!ui.tip13 && !ui.tidslinje && !ui.mindpuzzle) {
       c.appendChild(el('div.eyebrow', { text: 'Mens I venter på cooldown — læs om de faste opgaver', style: 'margin-top:14px' }));
       c.appendChild(psCard('Puslespil', 'Et langt team-puslespil, der åbner når sæsonen starter. 600 DD pr. 25 % samlet før finalen — og 600 i bonus for det hele.'));
-      c.appendChild(psCard(TX('Pynt jeres hest', 'Style your horse'), TX('Dekorér jeres hobbyhest. Bedømmes i den kreative showcase og giver bonus til staldværdien.', 'Decorate your hobby horse. Judged in the creative showcase and adds a bonus to your stable value.')));
-      c.appendChild(psCard(TX('Design jeres staldskilt', 'Design your stable sign'), TX('Staldens våbenskjold. Bedømmes også i showcasen.', "Your stable's coat of arms. Also judged in the showcase.")));
+      c.appendChild(psCard(TX('Pynt jeres hest', 'Style your horse'), TX('Dekorér jeres hobbyhest, og aflevér et FOTO på tabletten — det vises til Den Kreative Kåring. Alle der afleverer, får løbspoint; top 3 får bonus.', 'Decorate your hobby horse and hand in a PHOTO on the tablet — it is shown at the Creative Awards. Everyone who submits earns Race Points; top 3 get a bonus.')));
+      c.appendChild(psCard(TX('Design jeres staldskilt', 'Design your stable sign'), TX('Staldens våbenskjold med navn og slogan — skriv sloganet PÅ skiltet, og aflevér et foto på tabletten.', 'Your stable\'s coat of arms with name and slogan — write the slogan ON the sign and hand in a photo on the tablet.')));
     }
     return c;
   }
@@ -499,10 +505,11 @@
   function navbar() {
     // v3: slank tablet — fire faner (byt/auktionshus/min-øvelse udgik)
     const nav = el('div.navbar');
+    // v3.21 (R4): Paddocken åbner selv, og Staldkontoret følges på storskærmen — kun 2 faner
     const tabs = [
       ['tasks', '📋', TX('Opgaver', 'Tasks')], ['stations', '🎯', TX('Stationer', 'Stations')],
-      ['paddock', '🏇', TX('Paddocken', 'Paddock')], ['bank', '🏦', TX('Staldkontoret', 'Stable Office')],
     ];
+    if (ui.sub === 'paddock' || ui.sub === 'bank') ui.sub = 'tasks';
     tabs.forEach(([k, ico, l]) => {
       const b = el('button' + (ui.sub === k ? '.active' : ''), {}, [
         el('span.nico', { text: ico }),
@@ -611,8 +618,8 @@
   function stationsView() {
     const me = S.me;
     const c = el('div.col');
-    c.appendChild(head(TX('Stationer', 'Stations'), TX('Frie for alle stalde — øv frit, og vink løbslederen hen til det officielle forsøg.', 'Free for all stables — practise freely, and wave the Race Director over for the official attempt.')));
-    c.appendChild(el('div', { style: 'background:var(--navy);color:var(--on-navy);border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px', html: TX('⚑ Involverings-reglen: HELE stalden skal være samlet ved stationen under det officielle forsøg — ellers intet resultat.', '⚑ The involvement rule: the WHOLE stable must be gathered at the station during the official attempt — otherwise no result.') }));
+    c.appendChild(head(TX('Stationer', 'Stations'), TX('Frie for alle stalde — øv frit, og vink en stationsleder hen til HVERT officielt forsøg (I må prøve flere gange).', 'Free for all stables — practise freely, and wave a Station Director over for EACH official attempt (you may try more than once).')));
+    c.appendChild(el('div', { style: 'background:var(--navy);color:var(--on-navy);border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px', html: TX('⚑ Involverings-reglen: HELE stalden skal være samlet ved stationen under hvert officielt forsøg — ellers intet resultat.', '⚑ The involvement rule: the WHOLE stable must be gathered at the station during each official attempt — otherwise no result.') }));
     if (ui.stationDetail) {
       const ex = (S.auction.exercises || []).find((e) => e.id === ui.stationDetail);
       if (ex) {
@@ -655,13 +662,13 @@
       el('span.muted', { text: TX('Næste belønning', 'Next reward') }),
       el('span.num', { style: 'font-size:24px;color:var(--turf)', text: sd(ex.nextReward) }),
     ]));
-    card.appendChild(el('p.muted', { style: 'font-size:12px;margin-top:4px', text: TX('Belønningen falder for hver succes, jeres stald har på stationen — spred jer!', 'The reward decreases with every success your stable has at this station — spread out!') }));
+    card.appendChild(el('p.muted', { style: 'font-size:12px;margin-top:4px', text: TX('Præmien falder 10 % for hver bestået, jeres stald har på stationen — spred jer!', 'The prize drops 10% for every success your stable has at this station — spread out!') }));
     if (withAction) {
       // v3.1: Løbslederen godkender på SIN tablet — her vises kun status
       const status = el('div', { class: cd ? 'chip gold' : 'chip turf', style: 'margin-top:14px;font-size:15px;padding:8px 14px', text: cd ? `Cooldown ${cd}` : TX('Klar til officielt forsøg', 'Ready for an official attempt') });
       status.setAttribute('data-cooldown', ex.id);
       card.appendChild(status);
-      card.appendChild(el('p.muted', { style: 'font-size:13px;margin-top:8px', text: TX('Saml HELE stalden ved stationen og vink en løbsleder hen — godkendelsen sker på løbslederens tablet.', 'Gather the WHOLE stable at the station and wave a Race Director over — approval happens on their tablet.') }));
+      card.appendChild(el('p.muted', { style: 'font-size:13px;margin-top:8px', text: TX('Saml HELE stalden ved stationen og vink en stationsleder hen — godkendelsen sker på stationslederens tablet.', 'Gather the WHOLE stable at the station and wave a Station Director over — approval happens on their tablet.') }));
     }
     return card;
   }
@@ -675,17 +682,64 @@
     // v3: Sponsoropgaverne (pengeopgaver) bor i Opgaver-fanen — Penge-fanen udgik
     c.appendChild(el('div.eyebrow', { text: TX('💰 Sponsoropgaver — staldens pengemaskine', "💰 Sponsor Tasks — your stable's money machine") }));
     c.appendChild(moneyContent());
-    c.appendChild(el('div.eyebrow', { text: TX('📌 Faste opgaver', '📌 Standing tasks'), style: 'margin-top:14px' }));
-    const defs = [['puzzle', TX('Puslespil', 'The Puzzle'), TX('600 DD pr. 25 % samlet + bonus.', '600 DD per 25% built + bonus.')], ['horseStyling', TX('Pynt jeres hest', 'Style your horse'), TX('OBLIGATORISK før finalen. Top 3 i kåringen får løbspoint.', 'MANDATORY before the final. Top 3 in the vote earn Race Points.')], ['stableSign', TX('Design jeres staldskilt', 'Design your stable sign'), TX('OBLIGATORISK før finalen. Top 3 i kåringen får løbspoint.', 'MANDATORY before the final. Top 3 in the vote earn Race Points.')]];
-    defs.forEach(([id, name, desc]) => {
-      const st = me.taskStatus[id] || {};
+    c.appendChild(el('div.eyebrow', { text: TX('📌 Staldopgaver', '📌 Stable tasks'), style: 'margin-top:14px' })); // v3.21 (B10): nyt navn
+    // Puslespillet: tydelig aflevering + bonus KUN ved 100 % (R22/B8)
+    {
+      const st = me.taskStatus.puzzle || {};
       const card = el('div.card');
-      card.appendChild(el('div.row.between', {}, [el('h3', { text: name }), st.completed ? el('span.chip.turf', { text: TX('✓ Godkendt', '✓ Approved') }) : st.pending ? el('span.chip.gold', { text: TX('Afventer Løbslederen', 'Awaiting Race Director') }) : null]));
-      card.appendChild(el('p.muted', { text: desc, style: 'margin:6px 0' }));
-      if (!st.completed) { const b = el('button.btn.sm', { text: st.pending ? TX('Bad om godkendelse ✓', 'Approval requested ✓') : TX('Kald Løbslederen til godkendelse', 'Call the Race Director'), disabled: st.pending ? 'true' : null }); b.addEventListener('click', () => TG.emit('team:requestApproval', { taskId: id }).then(check)); card.appendChild(b); }
+      card.appendChild(el('div.row.between', {}, [el('h3', { text: TX('🧩 Puslespil', '🧩 The Puzzle') }), st.completed ? el('span.chip.turf', { text: TX('✓ Godkendt og udbetalt', '✓ Approved and paid out') }) : st.pending ? el('span.chip.gold', { text: TX('Afventer stationsleder', 'Awaiting Station Director') }) : null]));
+      card.appendChild(el('p.muted', { text: TX('Saml team-puslespillet på jeres bord — I bestemmer selv hvornår på dagen. AFLEVERING: Kald en stationsleder, der vurderer hvor stor en del I har samlet. 600 DD pr. 25 % — og +600 DD i bonus, KUN hvis I når 100 %. Kan kun godkendes én gang.', 'Build the team puzzle at your table — whenever suits you. HAND-IN: Call a Station Director, who judges how much you completed. 600 DD per 25% — plus a +600 DD bonus ONLY at 100%. Can only be approved once.'), style: 'margin:6px 0' }));
+      if (!st.completed) { const b = el('button.btn.sm' + (st.pending ? '' : '.gold'), { text: st.pending ? TX('⏳ Afventer stationsleder…', '⏳ Awaiting Station Director…') : TX('Kald stationslederen — vi er klar', 'Call the Station Director — we are ready'), disabled: st.pending ? 'true' : null }); b.addEventListener('click', () => TG.emit('team:requestApproval', { taskId: 'puzzle' }).then(check)); card.appendChild(b); }
       c.appendChild(card);
-    });
+    }
+    // v3.21 (B3): Pynt hest + staldskilt afleveres som FOTOS — bruges i Den Kreative Kåring
+    c.appendChild(creativePhotoCard());
     return c;
+  }
+
+  // v3.21 (B3): foto-aflevering — tag billede af den pyntede hest og staldskiltet.
+  // Billederne samles på storskærmen til Den Kreative Kåring. Aflevering af BEGGE
+  // giver basispoint med det samme — top 3 i kåringen får bonus.
+  function creativePhotoCard() {
+    const me = S.me;
+    const card = el('div.card', { style: 'border:2px solid var(--gold)' });
+    card.appendChild(el('h3', { text: TX('🎨 Pynt jeres hest & design jeres staldskilt', '🎨 Style your horse & design your stable sign') }));
+    card.appendChild(el('p.muted', { style: 'margin:6px 0', text: TX('Dekorér hobbyhesten, og lav staldens skilt med navn og slogan — SKRIV SLOGANET PÅ SKILTET. AFLEVERING: Tag ét billede af hesten og ét af skiltet herunder. Billederne vises på storskærmen til Den Kreative Kåring. Aflevering af begge giver løbspoint med det samme — top 3 i kåringen får bonus!', 'Decorate the hobby horse and make your stable sign with name and slogan — WRITE THE SLOGAN ON THE SIGN. HAND-IN: Take one photo of the horse and one of the sign below. The photos appear on the big screen for the Creative Awards. Submitting both earns Race Points right away — top 3 in the vote get a bonus!') }));
+    const row = el('div.grid', { style: 'grid-template-columns:1fr 1fr;gap:10px;margin-top:8px' });
+    [['hest', TX('🐴 Hesten', '🐴 The horse'), me.photoHest], ['skilt', TX('🪧 Skiltet', '🪧 The sign'), me.photoSkilt]].forEach(([kind, label, done]) => {
+      const box = el('div', { style: 'text-align:center;border:1.5px dashed var(--line);border-radius:12px;padding:10px' });
+      box.appendChild(el('div', { style: 'font-weight:800;margin-bottom:6px', text: label }));
+      if (done) {
+        box.appendChild(el('img', { src: `/api/creative-photo?code=${S.code}&team=${me.id}&kind=${kind}&t=${ui['ph' + kind] || 0}`, style: 'width:100%;max-height:140px;object-fit:cover;border-radius:8px' }));
+        box.appendChild(el('div.chip.turf', { style: 'margin-top:6px', text: TX('✓ Afleveret', '✓ Submitted') }));
+      }
+      const inp = el('input', { type: 'file', accept: 'image/*', capture: 'environment', style: 'display:none' });
+      const btn = el('button.btn.sm' + (done ? '.ghost' : '.gold') + '.block', { text: done ? TX('📷 Tag nyt billede', '📷 Retake photo') : TX('📷 Tag billede', '📷 Take photo'), style: 'margin-top:6px' });
+      btn.addEventListener('click', () => inp.click());
+      inp.addEventListener('change', () => {
+        const file = inp.files && inp.files[0]; if (!file) return;
+        btn.disabled = true; btn.textContent = TX('Sender…', 'Uploading…');
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1280;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const cv = document.createElement('canvas');
+          cv.width = Math.round(img.width * scale); cv.height = Math.round(img.height * scale);
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          const dataURL = cv.toDataURL('image/jpeg', 0.82);
+          fetch('/api/creative-photo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: S.code, teamId: me.id, kind, image: dataURL }) })
+            .then((r) => r.json())
+            .then((r) => { if (!r.ok) { toast(r.error || TX('Upload fejlede — prøv igen.', 'Upload failed — try again.'), 'err'); btn.disabled = false; btn.textContent = TX('📷 Prøv igen', '📷 Try again'); } else { ui['ph' + kind] = Date.now(); toast(TX('Billede afleveret! 📸', 'Photo submitted! 📸'), 'ok'); } })
+            .catch(() => { toast(TX('Upload fejlede — tjek netværket.', 'Upload failed — check the network.'), 'err'); btn.disabled = false; btn.textContent = TX('📷 Prøv igen', '📷 Try again'); });
+        };
+        img.src = URL.createObjectURL(file);
+      });
+      box.appendChild(btn); box.appendChild(inp);
+      row.appendChild(box);
+    });
+    card.appendChild(row);
+    if (me.photoHest && me.photoSkilt) card.appendChild(el('p.muted', { style: 'font-size:12px;margin-top:8px;text-align:center', text: TX('🎫 Begge billeder er afleveret — I er finaleklar, og basispoint er udbetalt.', '🎫 Both photos submitted — you are final-ready and base points are paid.') }));
+    return card;
   }
 
   // Visuelt overblik over stalden — hest, jockey, stald og terning
@@ -784,11 +838,11 @@
       card.appendChild(thresholdInfo(ex));
       card.appendChild(el('div.row', { style: 'margin-top:6px' }, [el('span.chip.turf', { text: (ex.category === 'jockey' ? 'Jockey' : 'Hest') + '-niveau ' + (ex.category === 'jockey' ? me.jockeyLevel : me.horseLevel) })]));
     }
-    const btn = el('button.btn.gold.block.lg', { text: cd ? `Cooldown ${cd}` : 'Kald instruktør — officielt forsøg', style: 'margin-top:14px', disabled: cd ? 'true' : null });
+    const btn = el('button.btn.gold.block.lg', { text: cd ? `Cooldown ${cd}` : 'Kald stationsleder — officielt forsøg', style: 'margin-top:14px', disabled: cd ? 'true' : null });
     btn.setAttribute('data-cooldown', ex.id);
     btn.addEventListener('click', () => TG.emit('team:exerciseAttempt', { exerciseId: ex.id }).then((r) => { check(r); if (r.ok) toast('Instruktør tilkaldt — vent på godkendelse.', 'ok'); }));
     card.appendChild(btn);
-    if ((me.taskStatus[ex.id] || {}).pending) card.appendChild(el('div.chip.gold', { style: 'margin-top:8px', text: 'Afventer instruktørens vurdering' }));
+    if ((me.taskStatus[ex.id] || {}).pending) card.appendChild(el('div.chip.gold', { style: 'margin-top:8px', text: 'Afventer stationslederens vurdering' }));
     c.appendChild(card);
     return c;
   }
@@ -816,14 +870,24 @@
     const cd = cooldownLeft('mindpuzzle');
     const card = el('div.card');
     card.appendChild(el('span.cat.money', { text: TX('Penge', 'Money') }));
-    card.appendChild(el('h2', { text: 'Mind Puzzle — Horse Academy', style: 'margin:4px 0' }));
+    card.appendChild(el('h2', { text: TX('🧠 Træningsbanen (Horse Academy)', '🧠 The Training Course (Horse Academy)'), style: 'margin:4px 0;font-size:20px' })); // v3.21 (B10): dansk navn
 
+    // v3.21 (F9): ALLE niveauer løst → vis slutsiden direkte, uden at skulle trykke Start
+    if ((!mp || !mp.data) && (me.mindPuzzleLevel || 0) >= 20) {
+      card.appendChild(el('div.center', { style: 'padding:18px' }, [
+        el('div', { style: 'font-size:42px', text: '🏆' }),
+        el('h3', { text: TX('ALLE 20 NIVEAUER GENNEMFØRT!', 'ALL 20 LEVELS COMPLETE!') }),
+        el('p.muted', { text: TX('Vildt godt gået — flere baner er der ikke.', 'Seriously well done — there are no more courses.') }),
+      ]));
+      wrap.appendChild(card);
+      return wrap;
+    }
     // Ingen data hentet endnu → hent (viser aktuelt niveau) + eksempel fra opgavebogen
     if (!mp || !mp.data) {
       card.appendChild(el('p.muted', { text: TX('Byg banen på spillepladen, så hesten kommer fra start til mål og hopper over forhindringerne i rækkefølgen på opgavekortet. Godkendelsen klarer tabletten — ingen løbsleder nødvendig.', 'Build the course on the game board so the horse gets from start to finish, jumping the obstacles in the order shown on the task card. The tablet handles approval — no Race Director needed.') }));
       card.appendChild(el('img', { src: '/assets/mindpuzzle/eksempel.jpg', alt: 'Eksempel fra opgavebogen', style: 'width:100%;max-height:360px;object-fit:contain;background:#e8f4f8;border-radius:12px;border:1px solid var(--line);margin:10px 0 4px' }));
-      card.appendChild(el('p.muted', { style: 'font-size:12px', text: TX('Sådan læses et opgavekort: CHALLENGE (venstre) viser forhindringernes rækkefølge — her Y→B→D→E→G→J→B og mål ved den røde bom. SOLUTION (højre) viser banen færdigbygget.', 'How to read a task card: CHALLENGE (left) shows the obstacle order — here Y→B→D→E→G→J→B with the finish at the red bar. SOLUTION (right) shows the finished course.') }));
-      const b = el('button.btn.gold.block.lg', { text: TX('Vis vores niveau', 'Show our level'), style: 'margin-top:12px' });
+      card.appendChild(el('p.muted', { text: TX('Sådan læses et opgavekort: CHALLENGE (venstre) viser forhindringernes rækkefølge — her Y→B→D→E→G→J→B og mål ved den røde bom. SOLUTION (højre) viser banen færdigbygget — det er DEN bane, I skal bygge på spillepladen.', 'How to read a task card: CHALLENGE (left) shows the obstacle order — here Y→B→D→E→G→J→B with the finish at the red bar. SOLUTION (right) shows the finished course — THAT is the course you build on the board.') })); // v3.21 (R19): samme størrelse som resten
+      const b = el('button.btn.gold.block.lg', { text: 'Start', style: 'margin-top:12px' }); // v3.21 (R19): ens med de andre opgaver
       b.addEventListener('click', mpLoad);
       card.appendChild(b);
       wrap.appendChild(card);
@@ -880,10 +944,13 @@
       d.questions.forEach((q, qi) => {
         const box = el('div', { style: 'margin:10px 0' });
         box.appendChild(el('div', { style: 'font-weight:600;margin-bottom:6px', text: (qi + 1) + '. ' + q.text }));
-        const row = el('div.row.wrap', { style: 'gap:8px' });
+        // v3.21 (F8): bom-spørgsmålets 6 bogstaver vises i 2 rækker à 3 (før: skævt flow)
+        const row = q.type === 'gate'
+          ? el('div', { style: 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px' })
+          : el('div.row.wrap', { style: 'gap:8px' });
         q.options.forEach((opt) => {
           const sw = q.type === 'color' ? mpSwatch(opt.id) : null;
-          const b = el('button.btn.sm.ghost', { style: 'flex:1;min-width:130px;display:flex;align-items:center;justify-content:center;gap:8px' });
+          const b = el('button.btn.sm.ghost', { style: q.type === 'gate' ? 'min-height:48px;font-size:20px;font-weight:800' : 'flex:1;min-width:130px;display:flex;align-items:center;justify-content:center;gap:8px' });
           if (sw) b.appendChild(sw);
           b.appendChild(el('span', { text: opt.label }));
           if (mp.answers[qi] === opt.id) b.classList.add('gold');
@@ -909,9 +976,10 @@
 
     // Opgavevisning: challenge-billede + start godkendelse
     card.appendChild(el('p.muted', { style: 'margin:4px 0', text: TX('Byg banen så hesten rider fra start-bogstavet, hopper over forhindringerne i rækkefølgen herunder og ender ved den røde bom.', 'Build the course so the horse rides from the start letter, jumps the obstacles in the order below and finishes at the red bar.') }));
-    const img = el('img', { src: d.image, alt: `Challenge ${d.book}`, style: 'width:100%;max-height:420px;object-fit:contain;background:#e8f4f8;border-radius:12px;border:1px solid var(--line);margin:8px 0' });
+    // v3.21 (R20/F15): kontrolspørgsmåls-infoen står FØR billedet i normal størrelse — og hæftet er ude af teksten
+    card.appendChild(el('p.muted', { text: TX(`Når banen er bygget, stiller tabletten ${d.questions.length} kontrolspørgsmål om jeres løsning — lad banen stå, til de er besvaret.`, `Once the course is built, the tablet asks ${d.questions.length} control questions about your solution — leave the course standing until they are answered.`) }));
+    const img = el('img', { src: d.image, alt: `Opgavekort ${d.book}`, style: 'width:100%;max-height:420px;object-fit:contain;background:#e8f4f8;border-radius:12px;border:1px solid var(--line);margin:8px 0' });
     card.appendChild(img);
-    card.appendChild(el('p.muted', { style: 'font-size:12px', text: TX(`Hæftets challenge ${d.book} · Når banen er bygget, stiller tabletten ${d.questions.length} kontrolspørgsmål om jeres løsning.`, `Booklet challenge ${d.book} · Once the course is built, the tablet asks ${d.questions.length} control questions about your solution.`) }));
     const go = el('button.btn.gold.block.lg', { text: cd ? `Cooldown ${cd}` : TX('Vi er færdige — godkend banen', 'We are done — approve the course'), style: 'margin-top:10px', disabled: cd ? 'true' : null });
     go.setAttribute('data-cooldown', 'mindpuzzle');
     go.addEventListener('click', () => {
@@ -949,8 +1017,8 @@
     const off = (S.disabled && S.disabled.moneyTasks) || [];
     if (ui.tip13) { c.appendChild(tip13Card()); return c; }
     if (ui.tidslinje) { c.appendChild(tidslinjeCard()); return c; }
-    if (!off.includes('tip13')) c.appendChild(taskLauncher(TX("Tip en 13'er", 'Lucky 13'), TX('13 spørgsmål — 100 DD pr. rigtige.', '13 questions — 100 DD per correct answer.'), 'tip13', () => TG.emit('team:tip13Get').then((r) => { if (!r.ok) return check(r); ui.tip13 = { data: r, answers: {}, result: null }; render(); })));
-    if (!off.includes('tidslinje')) c.appendChild(taskLauncher(TX('🕰️ Tidslinjen', '🕰️ The Timeline'), TX('I trækker 5 numre — find kortene, og læg dem i kronologisk rækkefølge. 150 DD pr. rigtig placering + 250 bonus for alt rigtigt.', 'You draw 5 numbers — find the cards and put them in chronological order. 150 DD per correct position + 250 bonus for a perfect order.'), 'tidslinje', () => TG.emit('team:tidslinjeGet').then((r) => { if (!r.ok) return check(r); if (r.cooldownLeft) return toast(TX('Tidslinjen er på cooldown.', 'The Timeline is on cooldown.'), 'err'); ui.tidslinje = { cards: r.cards, order: r.cards.slice(), reward: r.nextReward, result: null }; render(); })));
+    if (!off.includes('tip13')) c.appendChild(taskLauncher(TX("❓ Tip en 13'er", '❓ Lucky 13'), TX('13 spørgsmål på tabletten — 100 DD pr. rigtigt svar.', '13 questions on the tablet — 100 DD per correct answer.'), 'tip13', () => TG.emit('team:tip13Get').then((r) => { if (!r.ok) return check(r); ui.tip13 = { data: r, answers: {}, result: null }; render(); })));
+    if (!off.includes('tidslinje')) c.appendChild(taskLauncher(TX('🕰️ Tidslinjen', '🕰️ The Timeline'), TX('Rundt i lokalet hænger 8 tavler med kort. Find numrene fra jeres træk, og sæt dem i KRONOLOGISK rækkefølge — ældst øverst. Tavlerne skal blive hængende. 150 DD pr. rigtig placering + 250 bonus for alt rigtigt.', 'Around the room hang 8 boards with cards. Find the numbers from your draw and put them in CHRONOLOGICAL order — oldest first. The boards stay where they are. 150 DD per correct position + 250 bonus for a perfect order.'), 'tidslinje', () => TG.emit('team:tidslinjeGet').then((r) => { if (!r.ok) return check(r); if (r.cooldownLeft) return toast(TX('Tidslinjen er på cooldown.', 'The Timeline is on cooldown.'), 'err'); ui.tidslinje = { cards: r.cards, order: r.cards.slice(), reward: r.nextReward, result: null }; render(); })));
     if (!off.includes('mindpuzzle')) { const mp = mindpuzzleCard(); mp.setAttribute('data-mtask', 'mindpuzzle'); c.appendChild(mp); }
     if (!off.includes('dyst')) { const dy = dystCard(); dy.setAttribute('data-mtask', 'dyst'); c.appendChild(dy); }
     if (!c.children.length) c.appendChild(el('div.card', {}, [el('p.muted', { text: TX('Ingen pengeopgaver er åbne lige nu — spørg Løbslederen.', 'No sponsor tasks are open right now — ask the Race Director.') })]));
@@ -960,7 +1028,7 @@
     const cd = cooldownLeft(key);
     const card = el('div.card');
     card.setAttribute('data-mtask', key);
-    card.appendChild(el('div.row.between', {}, [el('h3', { text: name }), cd ? el('span.chip.red', { text: 'Cooldown ' + cd, 'data-cooldown': key }) : null]));
+    card.appendChild(el('div.row.between', {}, [el('h3', { text: name, style: 'font-size:20px' }), cd ? el('span.chip.red', { text: 'Cooldown ' + cd, 'data-cooldown': key }) : null])); // v3.21 (R8): samme størrelse som Træningsbanen
     card.appendChild(el('p.muted', { text: desc, style: 'margin:6px 0' }));
     const b = el('button.btn.block', { text: 'Start', disabled: cd ? 'true' : null }); b.addEventListener('click', onStart); card.appendChild(b);
     return card;
@@ -1011,7 +1079,7 @@
       const done = el('button.btn.block', { text: TX('Færdig', 'Done') }); done.addEventListener('click', () => { ui.tidslinje = null; render(); }); card.appendChild(done);
       return card;
     }
-    card.appendChild(el('p.muted', { style: 'margin:6px 0', text: TX('Jeres 5 kort hænger i lokalet — find numrene, og læg dem her i KRONOLOGISK rækkefølge (ældst øverst).', 'Your 5 cards are hanging in the room — find the numbers and place them here in CHRONOLOGICAL order (oldest at the top).') }));
+    card.appendChild(el('p.muted', { style: 'margin:6px 0', text: TX('Jeres 5 kort hænger på tavlerne i lokalet — find numrene, og sæt dem her i KRONOLOGISK rækkefølge (ældst øverst). Tavlerne skal blive hængende.', 'Your 5 cards hang on the boards in the room — find the numbers and set them here in CHRONOLOGICAL order (oldest at the top). The boards stay where they are.') }));
     const list = el('div.list-move');
     T.order.forEach((n, idx) => {
       const item = el('div.item');
@@ -1031,10 +1099,13 @@
     const me = S.me;
     const cd = cooldownLeft('dyst');
     const card = el('div.card');
-    card.appendChild(el('h3', { text: TX('Dysten', 'The Duel') }));
-    card.appendChild(el('p.muted', { text: TX('Udfordr en anden stald til estimerings-duel (bedst af 3).', 'Challenge another stable to an estimation duel (best of 3).'), style: 'margin:6px 0' }));
-    // aktive dueller
-    (S.duels || []).forEach((d) => card.appendChild(duelRow(d)));
+    card.appendChild(el('h3', { text: TX('⚔️ Dysten', '⚔️ The Duel'), style: 'font-size:20px' }));
+    card.appendChild(el('p.muted', { text: TX('Udfordr en anden stald til duel — tættest på svaret, bedst af 3. Vinderen får 500 DD.', 'Challenge another stable to a duel — closest answer, best of 3. The winner gets 500 DD.'), style: 'margin:6px 0' }));
+    // v3.21 (F13): kun aktive dueller + det SENESTE resultat — gamle dueller fyldte kortet op
+    const live = (S.duels || []).filter((d) => ['pending', 'active'].includes(d.status));
+    const lastDone = (S.duels || []).find((d) => d.status === 'resolved');
+    live.forEach((d) => card.appendChild(duelRow(d)));
+    if (!live.length && lastDone) card.appendChild(duelRow(lastDone));
     if (!(S.duels || []).some((d) => ['pending', 'active'].includes(d.status))) {
       const sel = el('select');
       sel.appendChild(el('option', { value: '', text: TX('Vælg modstander…', 'Choose an opponent…') }));
@@ -1254,19 +1325,15 @@
     const open = t && t.endsAt > Date.now();
     c.appendChild(head(TX('Paddocken', 'The Paddock'), open ? TX('Paddocken er åben — sidste chance for at ruste stalden før løbet!', 'The Paddock is open — last chance to gear up before the race!') : TX('Paddocken er lukket.', 'The Paddock is closed.')));
     if (open) {
+      // v3.21 (F3): nedtællingerne udgik fra tabletten — de stemte aldrig helt med
+      // storskærmen (urforskel mellem enheder) og skabte forvirring. Tiden følges på storskærmen.
       const timer = el('div.card.center', { style: 'border-color:var(--gold);box-shadow:0 0 0 3px #E5D9C0' });
-      timer.appendChild(el('div', { style: 'font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--text-dim);font-weight:800', text: TX('Paddocken lukker om', 'The Paddock closes in') }));
-      const v = el('div', { text: TG.countdown(t.endsAt), style: 'font-family:var(--font-num);font-weight:800;font-size:52px;line-height:1.1' });
-      v.setAttribute('data-countdown', String(t.endsAt));
-      timer.appendChild(v);
-      timer.appendChild(el('div.muted', { style: 'font-size:13px', text: `${TX('I har', 'You have')} ${money(S.me.cash)} DD ${TX('i kassen', 'in the fund')}` }));
-      // v3.5: auktionen har sin egen, tidligere deadline — se jockeyerne, FØR I sætter væddemål
+      timer.appendChild(el('div', { style: 'font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--text-dim);font-weight:800', text: TX('Paddocken er åben', 'The Paddock is open') }));
+      timer.appendChild(el('div', { style: 'font-weight:800;font-size:20px;margin-top:4px', text: TX('⏱ Følg tiden på storskærmen', '⏱ Follow the time on the big screen') }));
+      timer.appendChild(el('div.muted', { style: 'font-size:13px;margin-top:4px', text: `${TX('I har', 'You have')} ${money(S.me.cash)} DD ${TX('i kassen', 'in the fund')}` }));
       const ja = S.jockeyAuction || {};
-      if (ja.status === 'open' && ja.closesAt) {
-        const ar = el('div', { style: 'margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-weight:800' });
-        ar.appendChild(el('span', { text: TX('🏇 Jockey-auktionen lukker om ', '🏇 The jockey auction closes in ') }));
-        ar.appendChild(el('span', { 'data-countdown': String(ja.closesAt), style: 'font-family:var(--font-num)' }));
-        timer.appendChild(ar);
+      if (ja.status === 'open') {
+        timer.appendChild(el('div', { style: 'margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-weight:800', text: TX('🏇 Jockey-auktionen lukker FØRST — byd nu, og sæt væddemål bagefter.', '🏇 The jockey auction closes FIRST — bid now, place bets afterwards.') }));
       } else if (ja.status === 'resolved') {
         timer.appendChild(el('div', { style: 'margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-weight:800;color:#1d7a3c', text: TX('✅ Auktionen er afgjort — tjek jockey-tildelingerne og sæt jeres væddemål!', '✅ The auction is settled — check the jockey assignments and place your bets!') }));
       }
@@ -1275,6 +1342,14 @@
       c.appendChild(prizeBoard());
       c.appendChild(oddsBoard());
       c.appendChild(investContent(false));
+    } else if (S.phase === 'paddock' && !S.paddockOpen) {
+      // v3.21 (B6): Paddocken åbner først, når hosten giver startskuddet
+      const waitCard = el('div.card.center');
+      waitCard.appendChild(el('div', { style: 'font-size:44px', text: '🏇' }));
+      waitCard.appendChild(el('b', { text: TX('Paddocken åbner om lidt', 'The Paddock opens in a moment') }));
+      waitCard.appendChild(el('p.muted', { text: TX('Kig op på storskærmen — løbslederen giver startskuddet.', 'Look up at the big screen — the host fires the starting gun.') }));
+      c.appendChild(waitCard);
+      return c;
     } else {
       const lockCard = el('div.card.center');
       lockCard.appendChild(el('div', { style: 'font-size:44px', text: '🔒' }));
@@ -1459,15 +1534,37 @@
     return card;
   }
 
-  // ---------- FINAL ----------
+  // ---------- FINAL (v3.21, R3/B11): efter sidste løb foregår alt på storskærmen ----------
   function finalResultView() {
+    const me = S.me;
     const c = el('div.col');
-    const winner = (S.ranking || [])[0];
-    c.appendChild(centerMsg(winner ? '🏆 ' + winner.stableName : TX('Tak for i dag!', 'Thanks for today!'), winner ? TX('Vinder med ', 'Wins with ') + (winner.racePoints || 0) + TX(' løbspoint', ' Race Points') : ''));
-    const lb = el('div.card'); lb.appendChild(el('h3', { text: TX('Endelig stilling', 'Final standings') }));
-    (S.ranking || []).forEach((r) => lb.appendChild(el('div.row.between', { style: 'padding:6px 0;border-bottom:1px dashed var(--line)' }, [el('span', { html: `<b>${r.place}.</b> ${r.stableName}` }), el('span.num', { html: `<b>${r.racePoints || 0} p</b> <span style="color:var(--text-faint);font-size:12px">· ${sd(r.totalValue)}</span>` })])));
-    c.appendChild(lb);
-    return c;
+    if (S.slide && S.slide.kind === 'debrief') {
+      // B11: debrief-spørgsmålene + staldens egne tal på tabletten
+      c.appendChild(head(TX('Debrief — vend dagen i stalden', 'Debrief — talk the day through'), TX('Tag spørgsmålene ét ad gangen, mens I kigger på jeres egne tal.', 'Take the questions one at a time while you look at your own numbers.')));
+      const q = el('div.card');
+      q.appendChild(el('h3', { text: TX('💬 Snak om', '💬 Talk about') }));
+      [TX('Hvornår samarbejdede vi bedst — og hvad gjorde vi dér?', 'When did we collaborate best — and what did we do right there?'),
+       TX('Hvilken beslutning fortryder vi — og hvad lærte den os?', 'Which decision do we regret — and what did it teach us?'),
+       TX('Hvordan reagerede vi, da planen væltede?', 'How did we react when the plan fell apart?'),
+       TX('Hvad tager vi med hjem i hverdagen?', 'What do we bring back to everyday work?')].forEach((t, i) => q.appendChild(el('div.row', { style: 'font-size:16px;padding:8px 0;gap:10px;border-bottom:1px dashed var(--line)' }, [el('span', { style: 'color:var(--gold);font-weight:800;width:22px;flex:none', text: String(i + 1) }), el('span', { text: t })])));
+      c.appendChild(q);
+      const mine = (S.ranking || []).find((r) => r.teamId === me.id) || {};
+      const s = el('div.card');
+      s.appendChild(el('h3', { text: TX('📊 Jeres stald i tal', '📊 Your stable in numbers') }));
+      const grid = el('div.grid', { style: 'grid-template-columns:1fr 1fr' });
+      [[TX('Slutplacering', 'Final place'), (mine.place || '—') + '.'], [TX('Løbspoint', 'Race Points'), String(mine.racePoints || 0)], [TX('Staldkassen', 'Stable Fund'), sd(me.cash)], [TX('Staldværdi', 'Stable value'), sd(me.totalValue)]].forEach(([k, v]) => grid.appendChild(el('div.stat', {}, [el('div.k', { text: k }), el('div.v', { text: v })])));
+      s.appendChild(grid);
+      c.appendChild(s);
+      return c;
+    }
+    // Vindercirklen + den samlede vinder: INGEN stilling på tabletten — kig op!
+    const w = el('div.big-center');
+    const box = el('div', { style: 'text-align:center' });
+    box.appendChild(el('div', { style: 'font-size:64px', text: '🏆' }));
+    box.appendChild(el('h1', { html: TX('Kig op på storskærmen!', 'Look up at the big screen!') }));
+    box.appendChild(el('p.muted', { style: 'margin-top:12px;font-size:18px', text: TX('Kåringen er i gang — podiet afsløres én placering ad gangen.', 'The award ceremony is on — the podium is revealed one place at a time.') }));
+    w.appendChild(box);
+    return w;
   }
 
   // ---------- helpers ----------
